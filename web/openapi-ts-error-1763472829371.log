@@ -1,6 +1,0 @@
-Error downloading http://localhost:4000/docs/json 
-HTTP ERROR 500
-JSONParserError: Error downloading http://localhost:4000/docs/json 
-HTTP ERROR 500
-    at download (/Users/nikashelia/test3/web/node_modules/.pnpm/@apidevtools+json-schema-ref-parser@11.7.0/node_modules/@apidevtools/json-schema-ref-parser/dist/lib/resolvers/http.js:113:15)
-    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)

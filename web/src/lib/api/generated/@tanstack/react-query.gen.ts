@@ -10,11 +10,13 @@ import {
   putApiStoresByStoreId,
   getApiStoresByStoreIdMetrics,
   getApiStoresByStoreIdProducts,
+  getApiStoresByStoreIdAvailableProducts,
   getApiProducts,
   postApiProducts,
   deleteApiProductsByProductId,
   getApiProductsByProductId,
   putApiProductsByProductId,
+  patchApiProductsByProductIdMove,
 } from "../sdk.gen";
 import {
   queryOptions,
@@ -37,6 +39,8 @@ import type {
   GetApiStoresByStoreIdMetricsData,
   GetApiStoresByStoreIdProductsData,
   GetApiStoresByStoreIdProductsResponse,
+  GetApiStoresByStoreIdAvailableProductsData,
+  GetApiStoresByStoreIdAvailableProductsResponse,
   GetApiProductsData,
   GetApiProductsResponse,
   PostApiProductsData,
@@ -46,6 +50,8 @@ import type {
   GetApiProductsByProductIdData,
   PutApiProductsByProductIdData,
   PutApiProductsByProductIdResponse,
+  PatchApiProductsByProductIdMoveData,
+  PatchApiProductsByProductIdMoveResponse,
 } from "../types.gen";
 import type { AxiosError } from "axios";
 import { client as _heyApiClient } from "../client.gen";
@@ -442,6 +448,81 @@ export const getApiStoresByStoreIdProductsInfiniteOptions = (
   );
 };
 
+export const getApiStoresByStoreIdAvailableProductsQueryKey = (
+  options: Options<GetApiStoresByStoreIdAvailableProductsData>,
+) => createQueryKey("getApiStoresByStoreIdAvailableProducts", options);
+
+/**
+ * List products available to add to a store (products from other stores)
+ */
+export const getApiStoresByStoreIdAvailableProductsOptions = (
+  options: Options<GetApiStoresByStoreIdAvailableProductsData>,
+) => {
+  return queryOptions({
+    queryFn: async ({ queryKey, signal }) => {
+      const { data } = await getApiStoresByStoreIdAvailableProducts({
+        ...options,
+        ...queryKey[0],
+        signal,
+        throwOnError: true,
+      });
+      return data;
+    },
+    queryKey: getApiStoresByStoreIdAvailableProductsQueryKey(options),
+  });
+};
+
+export const getApiStoresByStoreIdAvailableProductsInfiniteQueryKey = (
+  options: Options<GetApiStoresByStoreIdAvailableProductsData>,
+): QueryKey<Options<GetApiStoresByStoreIdAvailableProductsData>> =>
+  createQueryKey("getApiStoresByStoreIdAvailableProducts", options, true);
+
+/**
+ * List products available to add to a store (products from other stores)
+ */
+export const getApiStoresByStoreIdAvailableProductsInfiniteOptions = (
+  options: Options<GetApiStoresByStoreIdAvailableProductsData>,
+) => {
+  return infiniteQueryOptions<
+    GetApiStoresByStoreIdAvailableProductsResponse,
+    AxiosError<DefaultError>,
+    InfiniteData<GetApiStoresByStoreIdAvailableProductsResponse>,
+    QueryKey<Options<GetApiStoresByStoreIdAvailableProductsData>>,
+    | number
+    | Pick<
+        QueryKey<Options<GetApiStoresByStoreIdAvailableProductsData>>[0],
+        "body" | "headers" | "path" | "query"
+      >
+  >(
+    // @ts-ignore
+    {
+      queryFn: async ({ pageParam, queryKey, signal }) => {
+        // @ts-ignore
+        const page: Pick<
+          QueryKey<Options<GetApiStoresByStoreIdAvailableProductsData>>[0],
+          "body" | "headers" | "path" | "query"
+        > =
+          typeof pageParam === "object"
+            ? pageParam
+            : {
+                query: {
+                  page: pageParam,
+                },
+              };
+        const params = createInfiniteParams(queryKey, page);
+        const { data } = await getApiStoresByStoreIdAvailableProducts({
+          ...options,
+          ...params,
+          signal,
+          throwOnError: true,
+        });
+        return data;
+      },
+      queryKey: getApiStoresByStoreIdAvailableProductsInfiniteQueryKey(options),
+    },
+  );
+};
+
 export const getApiProductsQueryKey = (options?: Options<GetApiProductsData>) =>
   createQueryKey("getApiProducts", options);
 
@@ -635,6 +716,33 @@ export const putApiProductsByProductIdMutation = (
   > = {
     mutationFn: async (localOptions) => {
       const { data } = await putApiProductsByProductId({
+        ...options,
+        ...localOptions,
+        throwOnError: true,
+      });
+      return data;
+    },
+  };
+  return mutationOptions;
+};
+
+/**
+ * Move product to a different store
+ */
+export const patchApiProductsByProductIdMoveMutation = (
+  options?: Partial<Options<PatchApiProductsByProductIdMoveData>>,
+): UseMutationOptions<
+  PatchApiProductsByProductIdMoveResponse,
+  AxiosError<DefaultError>,
+  Options<PatchApiProductsByProductIdMoveData>
+> => {
+  const mutationOptions: UseMutationOptions<
+    PatchApiProductsByProductIdMoveResponse,
+    AxiosError<DefaultError>,
+    Options<PatchApiProductsByProductIdMoveData>
+  > = {
+    mutationFn: async (localOptions) => {
+      const { data } = await patchApiProductsByProductIdMove({
         ...options,
         ...localOptions,
         throwOnError: true,

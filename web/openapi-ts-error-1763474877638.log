@@ -1,9 +1,0 @@
-🚫 client needs to be set to generate services - which HTTP client do you want to use?
-Error: 🚫 client needs to be set to generate services - which HTTP client do you want to use?
-    at /Users/nikashelia/test3/web/node_modules/.pnpm/@hey-api+openapi-ts@0.52.11_magicast@0.3.5_typescript@5.9.3/node_modules/@hey-api/openapi-ts/dist/node/index.cjs:1:39081
-    at nn (/Users/nikashelia/test3/web/node_modules/.pnpm/@hey-api+openapi-ts@0.52.11_magicast@0.3.5_typescript@5.9.3/node_modules/@hey-api/openapi-ts/dist/node/index.cjs:1:39288)
-    at gn (/Users/nikashelia/test3/web/node_modules/.pnpm/@hey-api+openapi-ts@0.52.11_magicast@0.3.5_typescript@5.9.3/node_modules/@hey-api/openapi-ts/dist/node/index.cjs:1:50418)
-    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
-    at async /Users/nikashelia/test3/web/node_modules/.pnpm/@hey-api+openapi-ts@0.52.11_magicast@0.3.5_typescript@5.9.3/node_modules/@hey-api/openapi-ts/dist/node/index.cjs:1:187874
-    at async exports.createClient (/Users/nikashelia/test3/web/node_modules/.pnpm/@hey-api+openapi-ts@0.52.11_magicast@0.3.5_typescript@5.9.3/node_modules/@hey-api/openapi-ts/dist/node/index.cjs:1:188266)
-    at async start (/Users/nikashelia/test3/web/node_modules/.pnpm/@hey-api+openapi-ts@0.52.11_magicast@0.3.5_typescript@5.9.3/node_modules/@hey-api/openapi-ts/bin/index.cjs:80:5)

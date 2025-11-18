@@ -263,6 +263,51 @@ export type GetApiStoresByStoreIdProductsResponses = {
 export type GetApiStoresByStoreIdProductsResponse =
   GetApiStoresByStoreIdProductsResponses[keyof GetApiStoresByStoreIdProductsResponses];
 
+export type GetApiStoresByStoreIdAvailableProductsData = {
+  body?: never;
+  path: {
+    storeId: number;
+  };
+  query?: {
+    page?: number;
+    pageSize?: number;
+    category?: "grocery" | "electronics" | "apparel" | "home" | "other";
+    search?: string;
+    minPrice?: number;
+    maxPrice?: number;
+  };
+  url: "/api/stores/{storeId}/available-products";
+};
+
+export type GetApiStoresByStoreIdAvailableProductsResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    data: Array<{
+      id: number;
+      storeId: number;
+      name: string;
+      category: "grocery" | "electronics" | "apparel" | "home" | "other";
+      price: number;
+      quantity: number;
+      createdAt: string;
+      updatedAt: string;
+    }>;
+    meta: {
+      page: number;
+      pageSize: number;
+      total: number;
+      totalPages: number;
+      hasNext: boolean;
+      hasPrevious: boolean;
+    };
+  };
+};
+
+export type GetApiStoresByStoreIdAvailableProductsResponse =
+  GetApiStoresByStoreIdAvailableProductsResponses[keyof GetApiStoresByStoreIdAvailableProductsResponses];
+
 export type GetApiProductsData = {
   body?: never;
   path?: never;
@@ -422,6 +467,36 @@ export type PutApiProductsByProductIdResponses = {
 
 export type PutApiProductsByProductIdResponse =
   PutApiProductsByProductIdResponses[keyof PutApiProductsByProductIdResponses];
+
+export type PatchApiProductsByProductIdMoveData = {
+  body: {
+    storeId: number;
+  };
+  path: {
+    productId: number;
+  };
+  query?: never;
+  url: "/api/products/{productId}/move";
+};
+
+export type PatchApiProductsByProductIdMoveResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: number;
+    storeId: number;
+    name: string;
+    category: "grocery" | "electronics" | "apparel" | "home" | "other";
+    price: number;
+    quantity: number;
+    createdAt: string;
+    updatedAt: string;
+  };
+};
+
+export type PatchApiProductsByProductIdMoveResponse =
+  PatchApiProductsByProductIdMoveResponses[keyof PatchApiProductsByProductIdMoveResponses];
 
 export type ClientOptions = {
   baseURL: "http://localhost:4000" | (string & {});

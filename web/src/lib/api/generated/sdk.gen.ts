@@ -18,6 +18,8 @@ import type {
   GetApiStoresByStoreIdMetricsResponses,
   GetApiStoresByStoreIdProductsData,
   GetApiStoresByStoreIdProductsResponses,
+  GetApiStoresByStoreIdAvailableProductsData,
+  GetApiStoresByStoreIdAvailableProductsResponses,
   GetApiProductsData,
   GetApiProductsResponses,
   PostApiProductsData,
@@ -28,6 +30,8 @@ import type {
   GetApiProductsByProductIdResponses,
   PutApiProductsByProductIdData,
   PutApiProductsByProductIdResponses,
+  PatchApiProductsByProductIdMoveData,
+  PatchApiProductsByProductIdMoveResponses,
 } from "./types.gen";
 import { client as _heyApiClient } from "./client.gen";
 
@@ -193,6 +197,25 @@ export const getApiStoresByStoreIdProducts = <
 };
 
 /**
+ * List products available to add to a store (products from other stores)
+ */
+export const getApiStoresByStoreIdAvailableProducts = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<GetApiStoresByStoreIdAvailableProductsData, ThrowOnError>,
+) => {
+  return (options.client ?? _heyApiClient).get<
+    GetApiStoresByStoreIdAvailableProductsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    url: "/api/stores/{storeId}/available-products",
+    ...options,
+  });
+};
+
+/**
  * List products across stores
  */
 export const getApiProducts = <ThrowOnError extends boolean = false>(
@@ -279,6 +302,29 @@ export const putApiProductsByProductId = <ThrowOnError extends boolean = false>(
   >({
     responseType: "json",
     url: "/api/products/{productId}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+};
+
+/**
+ * Move product to a different store
+ */
+export const patchApiProductsByProductIdMove = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<PatchApiProductsByProductIdMoveData, ThrowOnError>,
+) => {
+  return (options.client ?? _heyApiClient).patch<
+    PatchApiProductsByProductIdMoveResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    url: "/api/products/{productId}/move",
     ...options,
     headers: {
       "Content-Type": "application/json",

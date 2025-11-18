@@ -143,6 +143,49 @@ export default async function productRoutes(app: FastifyInstance) {
       return reply.status(204).send();
     }
   );
+
+  // Move product to a different store
+  server.patch(
+    '/:productId/move',
+    {
+      schema: {
+        summary: 'Move product to a different store',
+        params: productIdParamsSchema,
+        body: z.object({
+          storeId: z.number().int().positive()
+        }),
+        response: {
+          200: productSchema
+        }
+      }
+    },
+    async (request, reply) => {
+      // Check if target store exists
+      const storeExists = await request.server.db.query.stores.findFirst({
+        where: eq(stores.id, request.body.storeId)
+      });
+      if (!storeExists) {
+        return reply.badRequest('Target store does not exist');
+      }
+
+      // Check if product exists
+      const product = await getProductById(request.server.db, request.params.productId);
+      if (!product) {
+        return reply.notFound('Product not found');
+      }
+
+      // Move the product
+      const updated = await updateProduct(request.server.db, request.params.productId, {
+        storeId: request.body.storeId
+      });
+
+      if (!updated) {
+        return reply.internalServerError('Failed to move product');
+      }
+
+      return updated;
+    }
+  );
 }
 
 

@@ -4,14 +4,31 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { StoreForm } from "@/components/StoreForm";
 import { ProductForm } from "@/components/ProductForm";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   getApiStoresByStoreIdOptions,
   getApiStoresByStoreIdQueryKey,
   getApiStoresQueryKey,
+  getApiStoresByStoreIdAvailableProductsOptions,
   putApiStoresByStoreIdMutation,
   postApiProductsMutation,
   putApiProductsByProductIdMutation,
   deleteApiProductsByProductIdMutation,
+  patchApiProductsByProductIdMoveMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 import type { GetApiStoresByStoreIdResponse } from "@/lib/api/generated/types.gen";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
@@ -21,7 +38,9 @@ import {
   ArrowLeft,
   Loader2,
   Package,
+  PackagePlus,
   Pencil,
+  Plus,
   ShieldAlert,
   Store,
   Trash2,
@@ -39,6 +58,9 @@ function StoreDetailPage() {
     GetApiStoresByStoreIdResponse["products"][number] | null
   >(null);
   const [isEditingStore, setIsEditingStore] = useState(false);
+  const [showAvailableProducts, setShowAvailableProducts] = useState(false);
+  const [availableSearch, setAvailableSearch] = useState("");
+  const [availableCategory, setAvailableCategory] = useState<string>("all");
 
   const { data, isLoading, isError, error } = useQuery({
     ...getApiStoresByStoreIdOptions({
@@ -46,6 +68,23 @@ function StoreDetailPage() {
     }),
     enabled: Number.isFinite(numericId),
   });
+
+  const { data: availableProductsData, isLoading: isLoadingAvailable } =
+    useQuery({
+      ...getApiStoresByStoreIdAvailableProductsOptions({
+        path: { storeId: numericId },
+        query: {
+          page: 1,
+          pageSize: 100,
+          search: availableSearch || undefined,
+          category:
+            availableCategory === "all"
+              ? undefined
+              : (availableCategory as any),
+        },
+      }),
+      enabled: Number.isFinite(numericId) && showAvailableProducts,
+    });
 
   const updateStore = useMutation({
     ...putApiStoresByStoreIdMutation(),
@@ -96,6 +135,21 @@ function StoreDetailPage() {
 
   const deleteProduct = useMutation({
     ...deleteApiProductsByProductIdMutation(),
+    onSuccess: () => {
+      // Invalidate store detail to refetch products
+      queryClient.invalidateQueries({
+        queryKey: getApiStoresByStoreIdQueryKey({
+          path: { storeId: numericId },
+        }),
+      });
+      queryClient.invalidateQueries({
+        queryKey: getApiStoresQueryKey(),
+      });
+    },
+  });
+
+  const moveProduct = useMutation({
+    ...patchApiProductsByProductIdMoveMutation(),
     onSuccess: () => {
       // Invalidate store detail to refetch products
       queryClient.invalidateQueries({
@@ -231,16 +285,26 @@ function StoreDetailPage() {
 
       <section className="grid gap-6 lg:grid-cols-[1.1fr,0.9fr]">
         <div className="space-y-4 rounded-2xl bg-white p-6 shadow-md ring-1 ring-gray-100">
-          <div className="flex items-center gap-3">
-            <Package className="h-5 w-5 text-cyan-600" />
-            <div>
-              <p className="text-sm uppercase tracking-wide text-cyan-600">
-                Inventory
-              </p>
-              <h2 className="text-xl font-semibold text-gray-900">
-                Products ({data.products.length})
-              </h2>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <Package className="h-5 w-5 text-cyan-600" />
+              <div>
+                <p className="text-sm uppercase tracking-wide text-cyan-600">
+                  Inventory
+                </p>
+                <h2 className="text-xl font-semibold text-gray-900">
+                  Products ({data.products.length})
+                </h2>
+              </div>
             </div>
+            <Button
+              size="sm"
+              onClick={() => setShowAvailableProducts(true)}
+              className="gap-2"
+            >
+              <PackagePlus className="h-4 w-4" />
+              Add from Inventory
+            </Button>
           </div>
           {data.products.length === 0 ? (
             <div className="rounded-xl border border-dashed border-gray-200 p-8 text-center text-gray-500">
@@ -306,6 +370,7 @@ function StoreDetailPage() {
                               deleteProduct.variables?.path?.productId ===
                                 product.id
                             }
+                            title="Remove from entire inventory"
                           >
                             <Trash2 className="mr-1 h-3 w-3" />
                             Delete
@@ -424,6 +489,115 @@ function StoreDetailPage() {
           </div>
         </div>
       </section>
+
+      {/* Available Products Dialog */}
+      <Dialog
+        open={showAvailableProducts}
+        onOpenChange={setShowAvailableProducts}
+      >
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Add Products from Inventory</DialogTitle>
+            <DialogDescription>
+              Select products from other stores to add to {data.name}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            {/* Filters */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs font-medium text-gray-700 mb-1 block">
+                  Search
+                </label>
+                <Input
+                  placeholder="Search products..."
+                  value={availableSearch}
+                  onChange={(e) => setAvailableSearch(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-gray-700 mb-1 block">
+                  Category
+                </label>
+                <Select
+                  value={availableCategory}
+                  onValueChange={setAvailableCategory}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All categories</SelectItem>
+                    <SelectItem value="grocery">Grocery</SelectItem>
+                    <SelectItem value="electronics">Electronics</SelectItem>
+                    <SelectItem value="apparel">Apparel</SelectItem>
+                    <SelectItem value="home">Home</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Products List */}
+            {isLoadingAvailable ? (
+              <div className="flex h-48 items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin text-cyan-600" />
+              </div>
+            ) : availableProductsData?.data.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-gray-200 p-8 text-center text-gray-500">
+                No products available from other stores
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {availableProductsData?.data.map((product) => (
+                  <div
+                    key={product.id}
+                    className="flex items-center justify-between rounded-lg border border-gray-100 p-4 hover:border-cyan-200 hover:bg-cyan-50/30 transition-colors"
+                  >
+                    <div className="flex-1">
+                      <p className="font-medium text-gray-900">
+                        {product.name}
+                      </p>
+                      <div className="flex items-center gap-4 mt-1 text-sm text-gray-500">
+                        <span className="capitalize">{product.category}</span>
+                        <span>{formatCurrency(product.price)}</span>
+                        <span>Qty: {formatNumber(product.quantity)}</span>
+                        <span className="text-xs">
+                          From Store #{product.storeId}
+                        </span>
+                      </div>
+                    </div>
+                    <Button
+                      size="sm"
+                      onClick={() => {
+                        moveProduct.mutate({
+                          path: { productId: product.id },
+                          body: { storeId: numericId },
+                        });
+                      }}
+                      disabled={moveProduct.isPending}
+                    >
+                      {moveProduct.isPending &&
+                      moveProduct.variables?.path?.productId === product.id ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Adding...
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="mr-2 h-4 w-4" />
+                          Add to Store
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -23,6 +23,6 @@ export type CreateClientConfig<T extends DefaultClientOptions = ClientOptions> =
 
 export const client = createClient(
   createConfig<ClientOptions>({
-    baseURL: import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4000",
+    baseURL: "http://localhost:4000",
   }),
 );
