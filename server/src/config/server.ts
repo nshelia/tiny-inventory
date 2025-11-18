@@ -22,7 +22,10 @@ export const buildServer = (
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
-  app.register(cors, { origin: true });
+  app.register(cors, { 
+    origin: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS']
+  });
   app.register(sensible);
 
   app.register(swagger, {
