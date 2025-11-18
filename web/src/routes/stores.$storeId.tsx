@@ -226,7 +226,6 @@ function StoreDetailPage() {
       </div>
     );
   }
-
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-8 px-4 py-8">
       <div className="flex items-center gap-4 text-sm text-gray-500">
@@ -450,7 +449,8 @@ function StoreDetailPage() {
               <Alert variant="destructive" className="mb-4">
                 <AlertTitle>Failed to add product</AlertTitle>
                 <AlertDescription>
-                  {createProduct.error?.message ?? "An error occurred"}
+                  {createProduct.error?.response?.data?.message ??
+                    "An error occurred"}
                 </AlertDescription>
               </Alert>
             )}
@@ -458,7 +458,8 @@ function StoreDetailPage() {
               <Alert variant="destructive" className="mb-4">
                 <AlertTitle>Failed to update product</AlertTitle>
                 <AlertDescription>
-                  {updateProduct.error?.message ?? "An error occurred"}
+                  {updateProduct.error?.response?.data?.message ??
+                    "An error occurred"}
                 </AlertDescription>
               </Alert>
             )}
