@@ -20,11 +20,19 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
   getApiStoresByStoreIdOptions,
   getApiStoresByStoreIdQueryKey,
   getApiStoresQueryKey,
-  getApiStoresByStoreIdAvailableProductsOptions,
-  getApiStoresByStoreIdAvailableProductsQueryKey,
+  getApiProductsOptions,
+  getApiProductsQueryKey,
   putApiStoresByStoreIdMutation,
   postApiProductsMutation,
   putApiProductsByProductIdMutation,
@@ -34,7 +42,16 @@ import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  flexRender,
+  getCoreRowModel,
+  useReactTable,
+  type ColumnDef,
+} from "@tanstack/react-table";
+import {
   ArrowLeft,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
   Loader2,
   Package,
   PackagePlus,
@@ -44,35 +61,61 @@ import {
   Store,
   Trash2,
 } from "lucide-react";
+import { z } from "zod";
+
+const storeDetailSearchSchema = z.object({
+  productsPage: z.coerce.number().int().min(1).optional(),
+  productsPageSize: z.coerce.number().int().min(10).max(100).optional(),
+  productsSortBy: z.enum(["name", "price", "quantity"]).optional(),
+  productsSortDirection: z.enum(["asc", "desc"]).optional(),
+});
 
 export const Route = createFileRoute("/stores/$storeId")({
+  validateSearch: (search) => storeDetailSearchSchema.parse(search),
   component: StoreDetailPage,
 });
+
+type Product = GetApiStoresByStoreIdResponse["products"][number];
 
 function StoreDetailPage() {
   const { storeId } = Route.useParams();
   const numericId = Number(storeId);
   const queryClient = useQueryClient();
-  const [editingProduct, setEditingProduct] = useState<
-    GetApiStoresByStoreIdResponse["products"][number] | null
-  >(null);
+  const navigate = Route.useNavigate();
+  const searchParams = Route.useSearch();
+  
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [isEditingStore, setIsEditingStore] = useState(false);
   const [showAvailableProducts, setShowAvailableProducts] = useState(false);
   const [availableSearch, setAvailableSearch] = useState("");
   const [availableCategory, setAvailableCategory] = useState<string>("all");
 
-  const { data, isLoading, isError, error } = useQuery({
+  const { data: storeData, isLoading, isError, error } = useQuery({
     ...getApiStoresByStoreIdOptions({
       path: { storeId: numericId },
     }),
     enabled: Number.isFinite(numericId),
   });
 
+  // Fetch paginated products for this store
+  const { data: productsData, isLoading: isLoadingProducts } = useQuery({
+    ...getApiProductsOptions({
+      query: {
+        storeId: numericId,
+        page: searchParams.productsPage ?? 1,
+        pageSize: searchParams.productsPageSize ?? 20,
+        sortBy: searchParams.productsSortBy ?? "name",
+        sortDirection: searchParams.productsSortDirection ?? "asc",
+      },
+    }),
+    enabled: Number.isFinite(numericId),
+  });
+
   const { data: availableProductsData, isLoading: isLoadingAvailable } =
     useQuery({
-      ...getApiStoresByStoreIdAvailableProductsOptions({
-        path: { storeId: numericId },
+      ...getApiProductsOptions({
         query: {
+          excludeStore: numericId,
           page: 1,
           pageSize: 100,
           search: availableSearch || undefined,
@@ -167,21 +210,187 @@ function StoreDetailPage() {
       queryClient.invalidateQueries({
         queryKey: getApiStoresQueryKey(),
       });
-      // Invalidate available products to remove the added product from the list
+      // Invalidate products list to remove the added product from available products
       queryClient.invalidateQueries({
-        queryKey: getApiStoresByStoreIdAvailableProductsQueryKey({
-          path: { storeId: numericId },
-        }),
+        queryKey: getApiProductsQueryKey(),
       });
       // Close the modal
       setShowAvailableProducts(false);
     },
   });
 
-  const lowStockProducts = useMemo(
-    () => data?.products.filter((product) => product.quantity < 10) ?? [],
-    [data?.products]
+  const lowStockCount = useMemo(
+    () => productsData?.data.filter((product) => product.quantity < 10).length ?? 0,
+    [productsData?.data]
   );
+
+  const updateProductsFilters = (updates: Partial<typeof searchParams>) => {
+    navigate({
+      search: (prev) => ({ ...prev, ...updates }),
+    });
+  };
+
+  // Define table columns
+  const columns: ColumnDef<Product>[] = useMemo(
+    () => [
+      {
+        accessorKey: "name",
+        header: ({ column }) => {
+          return (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                const isAsc =
+                  searchParams.productsSortBy === "name" &&
+                  searchParams.productsSortDirection === "asc";
+                updateProductsFilters({
+                  productsSortBy: "name",
+                  productsSortDirection: isAsc ? "desc" : "asc",
+                });
+              }}
+            >
+              Product
+              <ArrowUpDown className="ml-2 h-4 w-4" />
+            </Button>
+          );
+        },
+        cell: ({ row }) => (
+          <div>
+            <p className="font-medium text-gray-900">{row.original.name}</p>
+            <p className="text-xs text-gray-500">#{row.original.id}</p>
+          </div>
+        ),
+      },
+      {
+        accessorKey: "category",
+        header: "Category",
+        cell: ({ row }) => (
+          <span className="capitalize text-gray-700">{row.original.category}</span>
+        ),
+      },
+      {
+        accessorKey: "price",
+        header: ({ column }) => {
+          return (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                const isAsc =
+                  searchParams.productsSortBy === "price" &&
+                  searchParams.productsSortDirection === "asc";
+                updateProductsFilters({
+                  productsSortBy: "price",
+                  productsSortDirection: isAsc ? "desc" : "asc",
+                });
+              }}
+            >
+              Price
+              <ArrowUpDown className="ml-2 h-4 w-4" />
+            </Button>
+          );
+        },
+        cell: ({ row }) => (
+          <span className="font-semibold text-gray-900">
+            {formatCurrency(row.original.price)}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "quantity",
+        header: ({ column }) => {
+          return (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                const isAsc =
+                  searchParams.productsSortBy === "quantity" &&
+                  searchParams.productsSortDirection === "asc";
+                updateProductsFilters({
+                  productsSortBy: "quantity",
+                  productsSortDirection: isAsc ? "desc" : "asc",
+                });
+              }}
+            >
+              Quantity
+              <ArrowUpDown className="ml-2 h-4 w-4" />
+            </Button>
+          );
+        },
+        cell: ({ row }) => (
+          <span
+            className={cn(
+              "font-semibold",
+              row.original.quantity < 10 ? "text-orange-600" : "text-gray-900"
+            )}
+          >
+            {formatNumber(row.original.quantity)}
+          </span>
+        ),
+      },
+      {
+        id: "actions",
+        header: "Actions",
+        cell: ({ row }) => (
+          <div className="flex justify-end gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setEditingProduct(row.original)}
+            >
+              <Pencil className="mr-1 h-3 w-3" />
+              Edit
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              onClick={async () => {
+                if (
+                  window.confirm(
+                    "Remove this product from this store?"
+                  )
+                ) {
+                  const response = await fetch(
+                    `/api/stores/${numericId}/products/${row.original.id}`,
+                    { method: "DELETE" }
+                  );
+
+                  if (response.ok) {
+                    queryClient.invalidateQueries({
+                      queryKey: getApiStoresByStoreIdQueryKey({
+                        path: { storeId: numericId },
+                      }),
+                    });
+                    queryClient.invalidateQueries({
+                      queryKey: getApiStoresQueryKey(),
+                    });
+                    queryClient.invalidateQueries({
+                      queryKey: getApiProductsQueryKey(),
+                    });
+                  }
+                }
+              }}
+              title="Remove from this store"
+            >
+              <Trash2 className="mr-1 h-3 w-3" />
+              Remove
+            </Button>
+          </div>
+        ),
+      },
+    ],
+    [searchParams, numericId, queryClient]
+  );
+
+  const table = useReactTable({
+    data: productsData?.data ?? [],
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+    manualPagination: true,
+    pageCount: productsData?.meta.totalPages ?? 0,
+  });
 
   const handleCreateProduct = async (values: {
     storeId: number;
@@ -273,7 +482,7 @@ function StoreDetailPage() {
     );
   }
 
-  if (isError || !data) {
+  if (isError || !storeData) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-8">
         <Alert variant="destructive">
@@ -299,7 +508,7 @@ function StoreDetailPage() {
           </Link>
         </Button>
         <span>/</span>
-        <span>{data.name}</span>
+        <span>{storeData.name}</span>
       </div>
 
       <section className="rounded-2xl bg-white p-6 shadow-md ring-1 ring-gray-100">
@@ -310,9 +519,9 @@ function StoreDetailPage() {
                 Store
               </p>
               <h1 className="text-3xl font-semibold text-gray-900">
-                {data.name}
+                {storeData.name}
               </h1>
-              <p className="text-sm text-gray-500">{data.location}</p>
+              <p className="text-sm text-gray-500">{storeData.location}</p>
             </div>
             <Button
               variant="outline"
@@ -326,16 +535,16 @@ function StoreDetailPage() {
           <div className="flex flex-wrap gap-4">
             <MetricCard
               label="Inventory value"
-              value={formatCurrency(data.metrics.inventoryValue)}
+              value={formatCurrency(storeData.metrics.inventoryValue)}
             />
             <MetricCard
               label="Products"
-              value={formatNumber(data.metrics.productCount)}
+              value={formatNumber(storeData.metrics.productCount)}
             />
             <MetricCard
               label="Low stock"
-              value={formatNumber(data.metrics.lowStockCount)}
-              variant={data.metrics.lowStockCount ? "warning" : "default"}
+              value={formatNumber(lowStockCount)}
+              variant={lowStockCount > 0 ? "warning" : "default"}
             />
           </div>
         </div>
@@ -351,7 +560,7 @@ function StoreDetailPage() {
                   Inventory
                 </p>
                 <h2 className="text-xl font-semibold text-gray-900">
-                  Products ({data.products.length})
+                  Products {productsData?.meta && `(${productsData.meta.total})`}
                 </h2>
               </div>
             </div>
@@ -364,104 +573,118 @@ function StoreDetailPage() {
               Add from Inventory
             </Button>
           </div>
-          {data.products.length === 0 ? (
+
+          {isLoadingProducts ? (
+            <div className="flex h-48 items-center justify-center">
+              <Loader2 className="h-8 w-8 animate-spin text-cyan-600" />
+            </div>
+          ) : !productsData || productsData.data.length === 0 ? (
             <div className="rounded-xl border border-dashed border-gray-200 p-8 text-center text-gray-500">
               No products yet. Add your first item using the form on the right.
             </div>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-gray-100">
-              <table className="min-w-full divide-y divide-gray-100 text-sm">
-                <thead className="bg-gray-50">
-                  <tr className="text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                    <th className="px-4 py-3">Product</th>
-                    <th className="px-4 py-3">Category</th>
-                    <th className="px-4 py-3 text-right">Price</th>
-                    <th className="px-4 py-3 text-right">Quantity</th>
-                    <th className="px-4 py-3 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 bg-white">
-                  {data.products.map((product) => (
-                    <tr key={product.id}>
-                      <td className="px-4 py-3">
-                        <p className="font-medium text-gray-900">
-                          {product.name}
-                        </p>
-                        <p className="text-xs text-gray-500">#{product.id}</p>
-                      </td>
-                      <td className="px-4 py-3 capitalize text-gray-700">
-                        {product.category}
-                      </td>
-                      <td className="px-4 py-3 text-right font-semibold text-gray-900">
-                        {formatCurrency(product.price)}
-                      </td>
-                      <td
-                        className={cn(
-                          "px-4 py-3 text-right font-semibold",
-                          product.quantity < 10
-                            ? "text-orange-600"
-                            : "text-gray-900"
-                        )}
-                      >
-                        {formatNumber(product.quantity)}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="flex justify-end gap-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setEditingProduct(product)}
-                          >
-                            <Pencil className="mr-1 h-3 w-3" />
-                            Edit
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={async () => {
-                              if (
-                                window.confirm(
-                                  "Remove this product from this store?"
-                                )
-                              ) {
-                                const response = await fetch(
-                                  `/api/stores/${numericId}/products/${product.id}`,
-                                  { method: "DELETE" }
-                                );
+            <>
+              <div className="overflow-hidden rounded-xl border border-gray-100">
+                <Table>
+                  <TableHeader>
+                    {table.getHeaderGroups().map((headerGroup) => (
+                      <TableRow key={headerGroup.id}>
+                        {headerGroup.headers.map((header) => (
+                          <TableHead key={header.id}>
+                            {header.isPlaceholder
+                              ? null
+                              : flexRender(
+                                  header.column.columnDef.header,
+                                  header.getContext()
+                                )}
+                          </TableHead>
+                        ))}
+                      </TableRow>
+                    ))}
+                  </TableHeader>
+                  <TableBody>
+                    {table.getRowModel().rows?.length ? (
+                      table.getRowModel().rows.map((row) => (
+                        <TableRow key={row.id}>
+                          {row.getVisibleCells().map((cell) => (
+                            <TableCell key={cell.id}>
+                              {flexRender(
+                                cell.column.columnDef.cell,
+                                cell.getContext()
+                              )}
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell
+                          colSpan={columns.length}
+                          className="h-24 text-center"
+                        >
+                          No products found.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
 
-                                if (response.ok) {
-                                  queryClient.invalidateQueries({
-                                    queryKey: getApiStoresByStoreIdQueryKey({
-                                      path: { storeId: numericId },
-                                    }),
-                                  });
-                                  queryClient.invalidateQueries({
-                                    queryKey: getApiStoresQueryKey(),
-                                  });
-                                }
-                              }
-                            }}
-                            title="Remove from this store"
-                          >
-                            <Trash2 className="mr-1 h-3 w-3" />
-                            Remove
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+              {/* Pagination */}
+              {productsData?.meta && (
+                <div className="flex items-center justify-between">
+                  <div className="text-sm text-gray-500">
+                    Showing {productsData.data.length} of {productsData.meta.total} products
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        navigate({
+                          search: (prev) => ({
+                            ...prev,
+                            productsPage: (prev.productsPage ?? 1) - 1,
+                          }),
+                        })
+                      }
+                      disabled={!productsData.meta.hasPrevious}
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                      Previous
+                    </Button>
+                    <span className="text-sm text-gray-700">
+                      Page {productsData.meta.page} of {productsData.meta.totalPages}
+                    </span>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        navigate({
+                          search: (prev) => ({
+                            ...prev,
+                            productsPage: (prev.productsPage ?? 1) + 1,
+                          }),
+                        })
+                      }
+                      disabled={!productsData.meta.hasNext}
+                    >
+                      Next
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
-          {lowStockProducts.length > 0 && (
+          {lowStockCount > 0 && (
             <Alert className="bg-orange-50 text-orange-800">
               <ShieldAlert className="h-4 w-4" />
               <AlertTitle>Low stock warning</AlertTitle>
               <AlertDescription>
-                {lowStockProducts.length} product
-                {lowStockProducts.length > 1 ? "s are" : " is"} below the
+                {lowStockCount} product
+                {lowStockCount > 1 ? "s are" : " is"} below the
                 recommended stock threshold (less than 10 units).
               </AlertDescription>
             </Alert>
@@ -486,7 +709,7 @@ function StoreDetailPage() {
                 </Alert>
               )}
               <StoreForm
-                defaultValues={{ name: data.name, location: data.location }}
+                defaultValues={{ name: storeData.name, location: storeData.location }}
                 onSubmit={async (values) => {
                   await updateStore.mutateAsync({
                     path: { storeId: numericId },
@@ -572,7 +795,7 @@ function StoreDetailPage() {
           <DialogHeader>
             <DialogTitle>Add Products from Inventory</DialogTitle>
             <DialogDescription>
-              Select products from other stores to add to {data.name}
+              Select products from other stores to add to {storeData.name}
             </DialogDescription>
           </DialogHeader>
 

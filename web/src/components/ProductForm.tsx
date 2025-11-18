@@ -21,8 +21,15 @@ const productSchema = z.object({
   storeId: z.number().int().positive(),
   name: z.string().min(2, 'Name is required').max(160, 'Name is too long'),
   category: z.enum(categories),
-  price: z.number().nonnegative('Price cannot be negative'),
-  quantity: z.number().int('Quantity must be a whole number').nonnegative('Quantity cannot be negative')
+  price: z
+    .number({ required_error: 'Price is required' })
+    .nonnegative('Price cannot be negative')
+    .max(100000, 'Price must be less than $100,000'),
+  quantity: z
+    .number({ required_error: 'Quantity is required' })
+    .int('Quantity must be a whole number')
+    .nonnegative('Quantity cannot be negative')
+    .max(100000, 'Quantity must be less than 100,000')
 });
 
 export type ProductFormValues = z.infer<typeof productSchema>;
@@ -122,6 +129,8 @@ export const ProductForm = ({
                     type="number"
                     step="0.01"
                     min="0"
+                    max="100000"
+                    placeholder="0.00"
                     value={field.value === undefined ? '' : field.value}
                     onChange={(event) => {
                       const nextValue = event.target.value === '' ? undefined : Number(event.target.value);
@@ -143,6 +152,8 @@ export const ProductForm = ({
                   <Input
                     type="number"
                     min="0"
+                    max="100000"
+                    placeholder="0"
                     value={field.value === undefined ? '' : field.value}
                     onChange={(event) => {
                       const nextValue = event.target.value === '' ? undefined : Number(event.target.value);

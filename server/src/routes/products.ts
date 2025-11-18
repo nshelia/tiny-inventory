@@ -8,6 +8,7 @@ import {
   productInputSchema,
   productListQuerySchema,
   productSchema,
+  storeProductSchema,
   productUpdateSchema
 } from './schemas';
 import {
@@ -19,7 +20,7 @@ import {
 } from '../services/productService';
 
 const paginatedProductsSchema = z.object({
-  data: z.array(productSchema),
+  data: z.array(storeProductSchema),
   meta: paginationMetaSchema
 });
 
@@ -30,7 +31,8 @@ export default async function productRoutes(app: FastifyInstance) {
     '/',
     {
       schema: {
-        summary: 'List products across stores',
+        summary: 'List products with optional filtering by store or excluding a store',
+        description: 'Use excludeStore parameter to get products not in a specific store (useful for "Add from Inventory" modal)',
         querystring: productListQuerySchema,
         response: {
           200: paginatedProductsSchema

@@ -32,7 +32,7 @@ export const productSchema = z.object({
 
 // Product with store-specific data (quantity)
 export const storeProductSchema = productSchema.extend({
-  quantity: z.number().int()
+  quantity: z.number().int().optional()
 });
 
 export const productInputSchema = z.object({
@@ -67,10 +67,11 @@ export const storeSearchSchema = paginationQuerySchema.extend({
 });
 
 export const productListQuerySchema = paginationQuerySchema.extend({
-  storeId: z.number().int().positive().optional(),
+  storeId: z.coerce.number().int().positive().optional(),
+  excludeStore: z.coerce.number().int().positive().optional(),
   category: z.enum(productCategories).optional(),
-  minPrice: z.number().nonnegative().optional(),
-  maxPrice: z.number().nonnegative().optional(),
+  minPrice: z.coerce.number().nonnegative().optional(),
+  maxPrice: z.coerce.number().nonnegative().optional(),
   inStock: z.enum(['true', 'false']).optional(),
   search: z.string().trim().min(1).max(160).optional(),
   sortBy: z.enum(['name', 'price', 'quantity', 'createdAt']).optional(),

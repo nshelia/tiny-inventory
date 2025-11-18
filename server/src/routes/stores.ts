@@ -128,57 +128,6 @@ export default async function storeRoutes(app: FastifyInstance) {
     }
   );
 
-  server.get(
-    '/:storeId/available-products',
-    {
-      schema: {
-        summary: 'List products available to add to a store (products not yet in this store)',
-        params: storeIdParamsSchema,
-        querystring: productListQuerySchema.pick({ 
-          page: true, 
-          pageSize: true, 
-          category: true, 
-          search: true,
-          minPrice: true,
-          maxPrice: true
-        }),
-        response: {
-          200: z.object({
-            data: z.array(productSchema),
-            meta: paginationMetaSchema
-          })
-        }
-      }
-    },
-    async (request, reply) => {
-      const { storeId } = request.params;
-      const store = await getStoreById(request.server.db, storeId);
-      if (!store) {
-        return reply.notFound('Store not found');
-      }
-      
-      // Get all products with filters applied
-      const result = await listProducts(request.server.db, {
-        ...request.query,
-        page: request.query.page,
-        pageSize: request.query.pageSize
-      });
-      
-      // Filter out products that are already in this store
-      const storeProductIds = new Set(store.products.map(p => p.id));
-      const availableProducts = result.data.filter(p => !storeProductIds.has(p.id));
-      
-      return {
-        data: availableProducts,
-        meta: {
-          ...result.meta,
-          total: availableProducts.length,
-          totalPages: Math.ceil(availableProducts.length / (request.query.pageSize || 10))
-        }
-      };
-    }
-  );
-
   server.post(
     '/',
     {

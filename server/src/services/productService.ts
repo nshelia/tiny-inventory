@@ -9,12 +9,13 @@ export type ProductFilters = {
   page?: number | undefined;
   pageSize?: number | undefined;
   storeId?: number | undefined;
+  excludeStore?: number | undefined;
   category?: ProductCategory | undefined;
   minPrice?: number | undefined;
   maxPrice?: number | undefined;
   inStock?: boolean | undefined;
   search?: string | undefined;
-  sortBy?: 'name' | 'price' | 'createdAt' | undefined;
+  sortBy?: 'name' | 'price' | 'quantity' | 'createdAt' | undefined;
   sortDirection?: 'asc' | 'desc' | undefined;
 };
 
@@ -53,6 +54,55 @@ export const listProducts = async (db: Database, filters: ProductFilters) => {
     maxPageSize: 100
   });
 
+  // If storeId is provided, we need to join with store_products and include quantity
+  if (filters.storeId) {
+    const conditions = [
+      eq(storeProducts.storeId, filters.storeId),
+      filters.category ? eq(products.category, filters.category) : undefined,
+      filters.search ? ilike(products.name, `%${filters.search}%`) : undefined,
+      typeof filters.minPrice === 'number' ? gte(products.price, toPriceString(filters.minPrice)) : undefined,
+      typeof filters.maxPrice === 'number' ? lte(products.price, toPriceString(filters.maxPrice)) : undefined,
+      typeof filters.inStock === 'boolean' 
+        ? (filters.inStock ? gt(storeProducts.quantity, 0) : eq(storeProducts.quantity, 0))
+        : undefined
+    ].filter(Boolean);
+
+    const whereClause = conditions.length ? and(...conditions) : undefined;
+
+    // Count total matching products for this store
+    const baseTotalQuery = db
+      .select({ value: count() })
+      .from(storeProducts)
+      .innerJoin(products, eq(storeProducts.productId, products.id));
+    const totalResult = await (whereClause ? baseTotalQuery.where(whereClause) : baseTotalQuery);
+    const total = Number(totalResult[0]?.value ?? 0);
+
+    // Determine sort column - for store products, we can also sort by quantity
+    let order;
+    if (filters.sortBy === 'quantity') {
+      order = filters.sortDirection === 'desc' ? desc(storeProducts.quantity) : asc(storeProducts.quantity);
+    } else {
+      const sortColumn = PRODUCT_SORT_COLUMNS[filters.sortBy ?? 'name'];
+      order = filters.sortDirection === 'desc' ? desc(sortColumn) : asc(sortColumn);
+    }
+
+    const baseDataQuery = db
+      .select()
+      .from(storeProducts)
+      .innerJoin(products, eq(storeProducts.productId, products.id));
+    
+    const rows = await (whereClause ? baseDataQuery.where(whereClause) : baseDataQuery)
+      .orderBy(order)
+      .limit(limit)
+      .offset(offset);
+
+    return {
+      data: rows.map(row => toStoreProductDto(row.products, row.store_products)),
+      meta: buildPaginationMeta(page, pageSize, total)
+    };
+  }
+
+  // Original logic for products without store filter
   const conditions = [
     filters.category ? eq(products.category, filters.category) : undefined,
     filters.search ? ilike(products.name, `%${filters.search}%`) : undefined,
@@ -62,9 +112,19 @@ export const listProducts = async (db: Database, filters: ProductFilters) => {
 
   const whereClause = conditions.length ? and(...conditions) : undefined;
 
+  // If excludeStore is provided, we need to filter out products in that store
+  let productsToExclude: Set<number> = new Set();
+  if (filters.excludeStore) {
+    const storeProductsResult = await db
+      .select({ productId: storeProducts.productId })
+      .from(storeProducts)
+      .where(eq(storeProducts.storeId, filters.excludeStore));
+    productsToExclude = new Set(storeProductsResult.map(sp => sp.productId));
+  }
+
   const baseTotalQuery = db.select({ value: count() }).from(products);
   const totalResult = await (whereClause ? baseTotalQuery.where(whereClause) : baseTotalQuery);
-  const total = Number(totalResult[0]?.value ?? 0);
+  let total = Number(totalResult[0]?.value ?? 0);
 
   const sortColumn = PRODUCT_SORT_COLUMNS[filters.sortBy ?? 'name'];
   const order =
@@ -73,10 +133,17 @@ export const listProducts = async (db: Database, filters: ProductFilters) => {
       : asc(sortColumn);
 
   const baseDataQuery = db.select().from(products);
-  const rows = await (whereClause ? baseDataQuery.where(whereClause) : baseDataQuery)
+  let rows = await (whereClause ? baseDataQuery.where(whereClause) : baseDataQuery)
     .orderBy(order)
     .limit(limit)
     .offset(offset);
+
+  // Filter out excluded products if needed
+  if (productsToExclude.size > 0) {
+    rows = rows.filter(row => !productsToExclude.has(row.id));
+    // Adjust total to exclude products in the specified store
+    total = total - productsToExclude.size;
+  }
 
   return {
     data: rows.map(toProductDto),

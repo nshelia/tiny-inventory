@@ -9,6 +9,9 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/server.js",
     "lint": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "db:generate": "drizzle-kit generate:pg --config drizzle.config.ts",
     "db:push": "drizzle-kit push:pg --config drizzle.config.ts",
     "db:seed": "tsx src/scripts/seed.ts"
@@ -36,8 +39,12 @@
   "devDependencies": {
     "@types/node": "^24.10.1",
     "@types/pg": "^8.15.6",
+    "@types/supertest": "^6.0.3",
+    "@vitest/coverage-v8": "^4.0.10",
     "drizzle-kit": "^0.31.7",
+    "supertest": "^7.1.4",
     "tsx": "^4.20.6",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "vitest": "^4.0.10"
   }
 }
