@@ -23,30 +23,35 @@ export const storeInputSchema = z.object({
 
 export const productSchema = z.object({
   id: z.number().int().positive(),
-  storeId: z.number().int().positive(),
   name: z.string(),
   category: z.enum(productCategories),
   price: z.number(),
-  quantity: z.number().int(),
   createdAt: z.string(),
   updatedAt: z.string()
 });
 
-export const productInputSchema = productSchema
-  .pick({
-    storeId: true,
-    name: true,
-    category: true,
-    price: true,
-    quantity: true
-  })
-  .extend({
-    price: z.number().nonnegative().max(100000),
-    quantity: z.number().int().nonnegative().max(100000)
-  });
+// Product with store-specific data (quantity)
+export const storeProductSchema = productSchema.extend({
+  quantity: z.number().int()
+});
 
-export const productUpdateSchema = productInputSchema.partial().extend({
-  storeId: z.number().int().positive().optional()
+export const productInputSchema = z.object({
+  name: z.string().min(2).max(120),
+  category: z.enum(productCategories),
+  price: z.number().nonnegative().max(100000)
+});
+
+export const productUpdateSchema = productInputSchema.partial();
+
+// Schema for adding a product to a store
+export const addProductToStoreSchema = z.object({
+  productId: z.number().int().positive(),
+  quantity: z.number().int().nonnegative().max(100000).default(0)
+});
+
+// Schema for updating product quantity in a store
+export const updateStoreProductSchema = z.object({
+  quantity: z.number().int().nonnegative().max(100000)
 });
 
 export const storeIdParamsSchema = z.object({
@@ -88,7 +93,7 @@ export const storeSummarySchema = z.object({
 });
 
 export const storeDetailSchema = storeSummarySchema.extend({
-  products: z.array(productSchema)
+  products: z.array(storeProductSchema)
 });
 
 

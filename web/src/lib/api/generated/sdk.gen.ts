@@ -18,8 +18,14 @@ import type {
   GetApiStoresByStoreIdMetricsResponses,
   GetApiStoresByStoreIdProductsData,
   GetApiStoresByStoreIdProductsResponses,
+  PostApiStoresByStoreIdProductsData,
+  PostApiStoresByStoreIdProductsResponses,
   GetApiStoresByStoreIdAvailableProductsData,
   GetApiStoresByStoreIdAvailableProductsResponses,
+  DeleteApiStoresByStoreIdProductsByProductIdData,
+  DeleteApiStoresByStoreIdProductsByProductIdResponses,
+  PatchApiStoresByStoreIdProductsByProductIdData,
+  PatchApiStoresByStoreIdProductsByProductIdResponses,
   GetApiProductsData,
   GetApiProductsResponses,
   PostApiProductsData,
@@ -30,8 +36,6 @@ import type {
   GetApiProductsByProductIdResponses,
   PutApiProductsByProductIdData,
   PutApiProductsByProductIdResponses,
-  PatchApiProductsByProductIdMoveData,
-  PatchApiProductsByProductIdMoveResponses,
 } from "./types.gen";
 import { client as _heyApiClient } from "./client.gen";
 
@@ -197,7 +201,30 @@ export const getApiStoresByStoreIdProducts = <
 };
 
 /**
- * List products available to add to a store (products from other stores)
+ * Add a product to a store
+ */
+export const postApiStoresByStoreIdProducts = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<PostApiStoresByStoreIdProductsData, ThrowOnError>,
+) => {
+  return (options.client ?? _heyApiClient).post<
+    PostApiStoresByStoreIdProductsResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    url: "/api/stores/{storeId}/products",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+};
+
+/**
+ * List products available to add to a store (products not yet in this store)
  */
 export const getApiStoresByStoreIdAvailableProducts = <
   ThrowOnError extends boolean = false,
@@ -212,6 +239,54 @@ export const getApiStoresByStoreIdAvailableProducts = <
     responseType: "json",
     url: "/api/stores/{storeId}/available-products",
     ...options,
+  });
+};
+
+/**
+ * Remove a product from a store
+ */
+export const deleteApiStoresByStoreIdProductsByProductId = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    DeleteApiStoresByStoreIdProductsByProductIdData,
+    ThrowOnError
+  >,
+) => {
+  return (options.client ?? _heyApiClient).delete<
+    DeleteApiStoresByStoreIdProductsByProductIdResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    url: "/api/stores/{storeId}/products/{productId}",
+    ...options,
+  });
+};
+
+/**
+ * Update product quantity in a store
+ */
+export const patchApiStoresByStoreIdProductsByProductId = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    PatchApiStoresByStoreIdProductsByProductIdData,
+    ThrowOnError
+  >,
+) => {
+  return (options.client ?? _heyApiClient).patch<
+    PatchApiStoresByStoreIdProductsByProductIdResponses,
+    unknown,
+    ThrowOnError
+  >({
+    responseType: "json",
+    url: "/api/stores/{storeId}/products/{productId}",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
   });
 };
 
@@ -302,29 +377,6 @@ export const putApiProductsByProductId = <ThrowOnError extends boolean = false>(
   >({
     responseType: "json",
     url: "/api/products/{productId}",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-};
-
-/**
- * Move product to a different store
- */
-export const patchApiProductsByProductIdMove = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<PatchApiProductsByProductIdMoveData, ThrowOnError>,
-) => {
-  return (options.client ?? _heyApiClient).patch<
-    PatchApiProductsByProductIdMoveResponses,
-    unknown,
-    ThrowOnError
-  >({
-    responseType: "json",
-    url: "/api/products/{productId}/move",
     ...options,
     headers: {
       "Content-Type": "application/json",

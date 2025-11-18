@@ -2,13 +2,15 @@ import { ProductCategory } from '../db/schema';
 
 export type ProductDto = {
   id: number;
-  storeId: number;
   name: string;
   category: ProductCategory;
   price: number;
-  quantity: number;
   createdAt: string;
   updatedAt: string;
+};
+
+export type StoreProductDto = ProductDto & {
+  quantity: number;
 };
 
 export type StoreMetrics = {
@@ -27,7 +29,7 @@ export type StoreSummary = {
 };
 
 export type StoreDetail = StoreSummary & {
-  products: ProductDto[];
+  products: StoreProductDto[];
 };
 
 

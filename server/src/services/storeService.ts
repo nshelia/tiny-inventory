@@ -1,10 +1,9 @@
 import { and, asc, count, eq, ilike, sql } from 'drizzle-orm';
 
 import { Database } from '../db';
-import { products, stores } from '../db/schema';
-import { ProductDto, StoreDetail, StoreSummary } from '../types/domain';
+import { products, stores, storeProducts } from '../db/schema';
+import { StoreDetail, StoreProductDto, StoreSummary } from '../types/domain';
 import { buildPaginationMeta, normalizePagination } from '../utils/pagination';
-import { listProducts } from './productService';
 
 export const LOW_STOCK_THRESHOLD = 10;
 
@@ -20,21 +19,23 @@ const toStoreDto = (
   metrics
 });
 
-const toProductDto = (row: typeof products.$inferSelect): ProductDto => ({
-  id: row.id,
-  storeId: row.storeId,
-  name: row.name,
-  category: row.category,
-  price: Number(row.price),
-  quantity: row.quantity,
-  createdAt: row.createdAt?.toISOString() ?? new Date().toISOString(),
-  updatedAt: row.updatedAt?.toISOString() ?? new Date().toISOString()
+const toStoreProductDto = (
+  product: typeof products.$inferSelect,
+  storeProduct: typeof storeProducts.$inferSelect
+): StoreProductDto => ({
+  id: product.id,
+  name: product.name,
+  category: product.category,
+  price: Number(product.price),
+  quantity: storeProduct.quantity,
+  createdAt: product.createdAt?.toISOString() ?? new Date().toISOString(),
+  updatedAt: product.updatedAt?.toISOString() ?? new Date().toISOString()
 });
 
 const buildMetricsSelect = () => ({
-  productCount: sql<number>`COUNT(${products.id})`.mapWith(Number),
-  inventoryValue: sql<number>`COALESCE(SUM(${products.price}::numeric * ${products.quantity}), 0)::float8`.mapWith(Number),
-  lowStockCount: sql<number>`COALESCE(SUM(CASE WHEN ${products.quantity} < ${LOW_STOCK_THRESHOLD} THEN 1 ELSE 0 END), 0)`.mapWith(
+  productCount: sql<number>`COUNT(DISTINCT ${storeProducts.productId})`.mapWith(Number),
+  inventoryValue: sql<number>`COALESCE(SUM(${products.price}::numeric * ${storeProducts.quantity}), 0)::float8`.mapWith(Number),
+  lowStockCount: sql<number>`COALESCE(SUM(CASE WHEN ${storeProducts.quantity} < ${LOW_STOCK_THRESHOLD} THEN 1 ELSE 0 END), 0)`.mapWith(
     Number
   )
 });
@@ -69,7 +70,8 @@ export const listStores = async (db: Database, filters: StoreFilters) => {
       ...buildMetricsSelect()
     })
     .from(stores)
-    .leftJoin(products, eq(products.storeId, stores.id));
+    .leftJoin(storeProducts, eq(storeProducts.storeId, stores.id))
+    .leftJoin(products, eq(products.id, storeProducts.productId));
 
   const rows = await (whereClause ? baseStoreQuery.where(whereClause) : baseStoreQuery)
     .groupBy(stores.id)
@@ -111,7 +113,8 @@ export const getStoreById = async (db: Database, id: number): Promise<StoreDetai
   const metricsRow = await db
     .select({ ...buildMetricsSelect() })
     .from(stores)
-    .leftJoin(products, eq(products.storeId, stores.id))
+    .leftJoin(storeProducts, eq(storeProducts.storeId, stores.id))
+    .leftJoin(products, eq(products.id, storeProducts.productId))
     .where(eq(stores.id, id))
     .groupBy(stores.id);
 
@@ -119,8 +122,9 @@ export const getStoreById = async (db: Database, id: number): Promise<StoreDetai
 
   const productRows = await db
     .select()
-    .from(products)
-    .where(eq(products.storeId, id))
+    .from(storeProducts)
+    .innerJoin(products, eq(products.id, storeProducts.productId))
+    .where(eq(storeProducts.storeId, id))
     .orderBy(asc(products.name));
 
   return {
@@ -129,7 +133,7 @@ export const getStoreById = async (db: Database, id: number): Promise<StoreDetai
       inventoryValue: metrics.inventoryValue ?? 0,
       lowStockCount: metrics.lowStockCount ?? 0
     }),
-    products: productRows.map(toProductDto)
+    products: productRows.map(row => toStoreProductDto(row.products, row.store_products))
   };
 };
 
@@ -174,8 +178,32 @@ export const deleteStore = async (db: Database, id: number) => {
   return deleted.length > 0;
 };
 
-export const getStoreProducts = async (db: Database, storeId: number, page?: number, pageSize?: number) => {
-  return listProducts(db, { storeId, page, pageSize, sortBy: 'name' });
+export const getStoreProducts = async (db: Database, storeId: number, page: number = 1, pageSize: number = 10) => {
+  const { limit, offset } = normalizePagination({
+    page,
+    pageSize,
+    maxPageSize: 100
+  });
+
+  const totalResult = await db
+    .select({ value: count() })
+    .from(storeProducts)
+    .where(eq(storeProducts.storeId, storeId));
+  const total = Number(totalResult[0]?.value ?? 0);
+
+  const productRows = await db
+    .select()
+    .from(storeProducts)
+    .innerJoin(products, eq(products.id, storeProducts.productId))
+    .where(eq(storeProducts.storeId, storeId))
+    .orderBy(asc(products.name))
+    .limit(limit)
+    .offset(offset);
+
+  return {
+    data: productRows.map(row => toStoreProductDto(row.products, row.store_products)),
+    meta: buildPaginationMeta(page, pageSize, total)
+  };
 };
 
 

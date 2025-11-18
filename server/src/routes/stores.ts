@@ -3,15 +3,19 @@ import { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 
 import {
+  addProductToStoreSchema,
   paginationMetaSchema,
+  productIdParamsSchema,
   productListQuerySchema,
   productSchema,
   storeDetailSchema,
   storeIdParamsSchema,
   storeInputSchema,
   storeMetricsSchema,
+  storeProductSchema,
   storeSearchSchema,
-  storeSummarySchema
+  storeSummarySchema,
+  updateStoreProductSchema
 } from './schemas';
 import {
   createStore,
@@ -21,6 +25,13 @@ import {
   listStores,
   updateStore
 } from '../services/storeService';
+import {
+  addProductToStore,
+  getProductById,
+  listProducts,
+  removeProductFromStore,
+  updateStoreProductQuantity
+} from '../services/productService';
 
 export default async function storeRoutes(app: FastifyInstance) {
   const server = app.withTypeProvider<ZodTypeProvider>();
@@ -100,7 +111,7 @@ export default async function storeRoutes(app: FastifyInstance) {
         querystring: productListQuerySchema.pick({ page: true, pageSize: true }),
         response: {
           200: z.object({
-            data: z.array(productSchema),
+            data: z.array(storeProductSchema),
             meta: paginationMetaSchema
           })
         }
@@ -121,7 +132,7 @@ export default async function storeRoutes(app: FastifyInstance) {
     '/:storeId/available-products',
     {
       schema: {
-        summary: 'List products available to add to a store (products from other stores)',
+        summary: 'List products available to add to a store (products not yet in this store)',
         params: storeIdParamsSchema,
         querystring: productListQuerySchema.pick({ 
           page: true, 
@@ -146,8 +157,7 @@ export default async function storeRoutes(app: FastifyInstance) {
         return reply.notFound('Store not found');
       }
       
-      // Get all products NOT in this store with filters applied
-      const { listProducts } = await import('../services/productService.js');
+      // Get all products with filters applied
       const result = await listProducts(request.server.db, {
         ...request.query,
         page: request.query.page,
@@ -155,7 +165,8 @@ export default async function storeRoutes(app: FastifyInstance) {
       });
       
       // Filter out products that are already in this store
-      const availableProducts = result.data.filter((p: { storeId: number }) => p.storeId !== storeId);
+      const storeProductIds = new Set(store.products.map(p => p.id));
+      const availableProducts = result.data.filter(p => !storeProductIds.has(p.id));
       
       return {
         data: availableProducts,
@@ -222,6 +233,107 @@ export default async function storeRoutes(app: FastifyInstance) {
       if (!deleted) {
         return reply.notFound('Store not found');
       }
+      return reply.status(204).send();
+    }
+  );
+
+  // Add product to store
+  server.post(
+    '/:storeId/products',
+    {
+      schema: {
+        summary: 'Add a product to a store',
+        params: storeIdParamsSchema,
+        body: addProductToStoreSchema,
+        response: {
+          201: storeProductSchema
+        }
+      }
+    },
+    async (request, reply) => {
+      const { storeId } = request.params;
+      const { productId, quantity } = request.body;
+
+      // Check if store exists
+      const store = await getStoreById(request.server.db, storeId);
+      if (!store) {
+        return reply.notFound('Store not found');
+      }
+
+      // Check if product exists
+      const product = await getProductById(request.server.db, productId);
+      if (!product) {
+        return reply.notFound('Product not found');
+      }
+
+      // Check if product is already in store
+      if (store.products.some(p => p.id === productId)) {
+        return reply.badRequest('Product already exists in this store');
+      }
+
+      const storeProduct = await addProductToStore(request.server.db, storeId, productId, quantity);
+      return reply.code(201).send(storeProduct);
+    }
+  );
+
+  // Update product quantity in a store
+  server.patch(
+    '/:storeId/products/:productId',
+    {
+      schema: {
+        summary: 'Update product quantity in a store',
+        params: z.object({
+          storeId: z.coerce.number().int().positive(),
+          productId: z.coerce.number().int().positive()
+        }),
+        body: updateStoreProductSchema,
+        response: {
+          200: storeProductSchema
+        }
+      }
+    },
+    async (request, reply) => {
+      const { storeId, productId } = request.params;
+      const { quantity } = request.body;
+
+      const storeProduct = await updateStoreProductQuantity(
+        request.server.db,
+        storeId,
+        productId,
+        quantity
+      );
+
+      if (!storeProduct) {
+        return reply.notFound('Product not found in this store');
+      }
+
+      return storeProduct;
+    }
+  );
+
+  // Remove product from store
+  server.delete(
+    '/:storeId/products/:productId',
+    {
+      schema: {
+        summary: 'Remove a product from a store',
+        params: z.object({
+          storeId: z.coerce.number().int().positive(),
+          productId: z.coerce.number().int().positive()
+        }),
+        response: {
+          204: z.null()
+        }
+      }
+    },
+    async (request, reply) => {
+      const { storeId, productId } = request.params;
+
+      const deleted = await removeProductFromStore(request.server.db, storeId, productId);
+      if (!deleted) {
+        return reply.notFound('Product not found in this store');
+      }
+
       return reply.status(204).send();
     }
   );

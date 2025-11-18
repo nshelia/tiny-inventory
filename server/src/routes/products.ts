@@ -10,7 +10,6 @@ import {
   productSchema,
   productUpdateSchema
 } from './schemas';
-import { stores } from '../db/schema';
 import {
   createProduct,
   deleteProduct,
@@ -18,7 +17,6 @@ import {
   listProducts,
   updateProduct
 } from '../services/productService';
-import { eq } from 'drizzle-orm';
 
 const paginatedProductsSchema = z.object({
   data: z.array(productSchema),
@@ -82,13 +80,6 @@ export default async function productRoutes(app: FastifyInstance) {
       }
     },
     async (request, reply) => {
-      const storeExists = await request.server.db.query.stores.findFirst({
-        where: eq(stores.id, request.body.storeId)
-      });
-      if (!storeExists) {
-        return reply.badRequest('Store does not exist');
-      }
-
       const product = await createProduct(request.server.db, request.body);
       return reply.code(201).send(product);
     }
@@ -107,15 +98,6 @@ export default async function productRoutes(app: FastifyInstance) {
       }
     },
     async (request, reply) => {
-      if (request.body.storeId) {
-        const storeExists = await request.server.db.query.stores.findFirst({
-          where: eq(stores.id, request.body.storeId)
-        });
-        if (!storeExists) {
-          return reply.badRequest('Store does not exist');
-        }
-      }
-
       const product = await updateProduct(request.server.db, request.params.productId, request.body);
       if (!product) {
         return reply.notFound('Product not found');
@@ -144,48 +126,6 @@ export default async function productRoutes(app: FastifyInstance) {
     }
   );
 
-  // Move product to a different store
-  server.patch(
-    '/:productId/move',
-    {
-      schema: {
-        summary: 'Move product to a different store',
-        params: productIdParamsSchema,
-        body: z.object({
-          storeId: z.number().int().positive()
-        }),
-        response: {
-          200: productSchema
-        }
-      }
-    },
-    async (request, reply) => {
-      // Check if target store exists
-      const storeExists = await request.server.db.query.stores.findFirst({
-        where: eq(stores.id, request.body.storeId)
-      });
-      if (!storeExists) {
-        return reply.badRequest('Target store does not exist');
-      }
-
-      // Check if product exists
-      const product = await getProductById(request.server.db, request.params.productId);
-      if (!product) {
-        return reply.notFound('Product not found');
-      }
-
-      // Move the product
-      const updated = await updateProduct(request.server.db, request.params.productId, {
-        storeId: request.body.storeId
-      });
-
-      if (!updated) {
-        return reply.internalServerError('Failed to move product');
-      }
-
-      return updated;
-    }
-  );
 }
 
 

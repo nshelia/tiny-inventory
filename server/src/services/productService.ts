@@ -1,8 +1,8 @@
-import { and, asc, count, desc, eq, gt, gte, ilike, lte } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, gte, ilike, lte, sql } from 'drizzle-orm';
 
 import { Database } from '../db';
-import { ProductCategory, productCategories, products } from '../db/schema';
-import { ProductDto } from '../types/domain';
+import { ProductCategory, productCategories, products, storeProducts } from '../db/schema';
+import { ProductDto, StoreProductDto } from '../types/domain';
 import { buildPaginationMeta, normalizePagination } from '../utils/pagination';
 
 export type ProductFilters = {
@@ -14,17 +14,16 @@ export type ProductFilters = {
   maxPrice?: number | undefined;
   inStock?: boolean | undefined;
   search?: string | undefined;
-  sortBy?: 'name' | 'price' | 'quantity' | 'createdAt' | undefined;
+  sortBy?: 'name' | 'price' | 'createdAt' | undefined;
   sortDirection?: 'asc' | 'desc' | undefined;
 };
 
 export const PRODUCT_SORT_COLUMNS: Record<
   NonNullable<ProductFilters['sortBy']>,
-  typeof products.name | typeof products.price | typeof products.quantity | typeof products.createdAt
+  typeof products.name | typeof products.price | typeof products.createdAt
 > = {
   name: products.name,
   price: products.price,
-  quantity: products.quantity,
   createdAt: products.createdAt
 };
 
@@ -32,13 +31,19 @@ const toPriceString = (value: number) => value.toFixed(2);
 
 const toProductDto = (row: typeof products.$inferSelect): ProductDto => ({
   id: row.id,
-  storeId: row.storeId,
   name: row.name,
   category: row.category,
   price: Number(row.price),
-  quantity: row.quantity,
   createdAt: row.createdAt?.toISOString() ?? new Date().toISOString(),
   updatedAt: row.updatedAt?.toISOString() ?? new Date().toISOString()
+});
+
+const toStoreProductDto = (
+  product: typeof products.$inferSelect,
+  storeProduct: typeof storeProducts.$inferSelect
+): StoreProductDto => ({
+  ...toProductDto(product),
+  quantity: storeProduct.quantity
 });
 
 export const listProducts = async (db: Database, filters: ProductFilters) => {
@@ -49,13 +54,10 @@ export const listProducts = async (db: Database, filters: ProductFilters) => {
   });
 
   const conditions = [
-    filters.storeId ? eq(products.storeId, filters.storeId) : undefined,
     filters.category ? eq(products.category, filters.category) : undefined,
     filters.search ? ilike(products.name, `%${filters.search}%`) : undefined,
     typeof filters.minPrice === 'number' ? gte(products.price, toPriceString(filters.minPrice)) : undefined,
-    typeof filters.maxPrice === 'number' ? lte(products.price, toPriceString(filters.maxPrice)) : undefined,
-    filters.inStock === true ? gt(products.quantity, 0) : undefined,
-    filters.inStock === false ? eq(products.quantity, 0) : undefined
+    typeof filters.maxPrice === 'number' ? lte(products.price, toPriceString(filters.maxPrice)) : undefined
   ].filter(Boolean);
 
   const whereClause = conditions.length ? and(...conditions) : undefined;
@@ -90,19 +92,15 @@ export const getProductById = async (db: Database, id: number) => {
 };
 
 export type ProductInput = {
-  storeId: number;
   name: string;
   category: ProductCategory;
   price: number;
-  quantity: number;
 };
 
 export type ProductUpdateInput = {
-  storeId?: number | undefined;
   name?: string | undefined;
   category?: ProductCategory | undefined;
   price?: number | undefined;
-  quantity?: number | undefined;
 };
 
 export const createProduct = async (db: Database, input: ProductInput) => {
@@ -128,8 +126,6 @@ export const updateProduct = async (db: Database, id: number, input: ProductUpda
 
   if (typeof input.name === 'string') updatePayload.name = input.name;
   if (typeof input.category === 'string') updatePayload.category = input.category;
-  if (typeof input.quantity === 'number') updatePayload.quantity = input.quantity;
-  if (typeof input.storeId === 'number') updatePayload.storeId = input.storeId;
   if (typeof input.price === 'number') updatePayload.price = toPriceString(input.price);
 
   const [updated] = await db
@@ -148,6 +144,94 @@ export const updateProduct = async (db: Database, id: number, input: ProductUpda
 export const deleteProduct = async (db: Database, id: number) => {
   const deleted = await db.delete(products).where(eq(products.id, id)).returning({ id: products.id });
   return deleted.length > 0;
+};
+
+// Store-specific product operations
+export const addProductToStore = async (
+  db: Database,
+  storeId: number,
+  productId: number,
+  quantity: number = 0
+) => {
+  const [created] = await db
+    .insert(storeProducts)
+    .values({
+      storeId,
+      productId,
+      quantity
+    })
+    .returning();
+
+  if (!created) {
+    throw new Error('Failed to add product to store');
+  }
+
+  const productRow = await db.query.products.findFirst({
+    where: eq(products.id, productId)
+  });
+  
+  if (!productRow) {
+    throw new Error('Product not found after insertion');
+  }
+
+  return toStoreProductDto(productRow, created);
+};
+
+export const updateStoreProductQuantity = async (
+  db: Database,
+  storeId: number,
+  productId: number,
+  quantity: number
+) => {
+  const [updated] = await db
+    .update(storeProducts)
+    .set({
+      quantity,
+      updatedAt: new Date()
+    })
+    .where(and(eq(storeProducts.storeId, storeId), eq(storeProducts.productId, productId)))
+    .returning();
+
+  if (!updated) {
+    return null;
+  }
+
+  const productRow = await db.query.products.findFirst({
+    where: eq(products.id, productId)
+  });
+  
+  if (!productRow) {
+    return null;
+  }
+
+  return toStoreProductDto(productRow, updated);
+};
+
+export const removeProductFromStore = async (
+  db: Database,
+  storeId: number,
+  productId: number
+) => {
+  const deleted = await db
+    .delete(storeProducts)
+    .where(and(eq(storeProducts.storeId, storeId), eq(storeProducts.productId, productId)))
+    .returning({ storeId: storeProducts.storeId, productId: storeProducts.productId });
+  return deleted.length > 0;
+};
+
+export const getStoreProduct = async (db: Database, storeId: number, productId: number) => {
+  const result = await db
+    .select()
+    .from(storeProducts)
+    .innerJoin(products, eq(storeProducts.productId, products.id))
+    .where(and(eq(storeProducts.storeId, storeId), eq(storeProducts.productId, productId)))
+    .limit(1);
+
+  if (!result[0]) {
+    return null;
+  }
+
+  return toStoreProductDto(result[0].products, result[0].store_products);
 };
 
 

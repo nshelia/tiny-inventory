@@ -24,11 +24,10 @@ import {
   getApiStoresByStoreIdQueryKey,
   getApiStoresQueryKey,
   getApiStoresByStoreIdAvailableProductsOptions,
+  getApiStoresByStoreIdAvailableProductsQueryKey,
   putApiStoresByStoreIdMutation,
   postApiProductsMutation,
   putApiProductsByProductIdMutation,
-  deleteApiProductsByProductIdMutation,
-  patchApiProductsByProductIdMoveMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
 import type { GetApiStoresByStoreIdResponse } from "@/lib/api/generated/types.gen";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
@@ -133,23 +132,31 @@ function StoreDetailPage() {
     },
   });
 
-  const deleteProduct = useMutation({
-    ...deleteApiProductsByProductIdMutation(),
-    onSuccess: () => {
-      // Invalidate store detail to refetch products
-      queryClient.invalidateQueries({
-        queryKey: getApiStoresByStoreIdQueryKey({
-          path: { storeId: numericId },
-        }),
+  const addProductToStore = useMutation({
+    mutationFn: async ({
+      productId,
+      quantity,
+    }: {
+      productId: number;
+      quantity?: number;
+    }) => {
+      const response = await fetch(`/api/stores/${numericId}/products`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ productId, quantity: quantity || 0 }),
       });
-      queryClient.invalidateQueries({
-        queryKey: getApiStoresQueryKey(),
-      });
-    },
-  });
 
-  const moveProduct = useMutation({
-    ...patchApiProductsByProductIdMoveMutation(),
+      if (!response.ok) {
+        const error = await response
+          .json()
+          .catch(() => ({ message: "Failed to add product" }));
+        throw new Error(error.message || "Failed to add product");
+      }
+
+      return response.json();
+    },
     onSuccess: () => {
       // Invalidate store detail to refetch products
       queryClient.invalidateQueries({
@@ -160,6 +167,14 @@ function StoreDetailPage() {
       queryClient.invalidateQueries({
         queryKey: getApiStoresQueryKey(),
       });
+      // Invalidate available products to remove the added product from the list
+      queryClient.invalidateQueries({
+        queryKey: getApiStoresByStoreIdAvailableProductsQueryKey({
+          path: { storeId: numericId },
+        }),
+      });
+      // Close the modal
+      setShowAvailableProducts(false);
     },
   });
 
@@ -175,7 +190,20 @@ function StoreDetailPage() {
     price: number;
     quantity: number;
   }) => {
-    await createProduct.mutateAsync({ body: values });
+    // Create the product first (without storeId)
+    const product = await createProduct.mutateAsync({
+      body: {
+        name: values.name,
+        category: values.category,
+        price: values.price,
+      } as any,
+    });
+
+    // Then link it to the store with the quantity
+    await addProductToStore.mutateAsync({
+      productId: product.id,
+      quantity: values.quantity,
+    });
   };
 
   const handleUpdateProduct = async (values: {
@@ -186,9 +214,40 @@ function StoreDetailPage() {
     quantity: number;
   }) => {
     if (editingProduct) {
+      // Update product details
       await updateProduct.mutateAsync({
         path: { productId: editingProduct.id },
-        body: values,
+        body: {
+          name: values.name,
+          category: values.category,
+          price: values.price,
+        },
+      });
+
+      // Update quantity in this store
+      const response = await fetch(
+        `/api/stores/${numericId}/products/${editingProduct.id}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ quantity: values.quantity }),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to update quantity");
+      }
+
+      // Invalidate queries to refresh data
+      queryClient.invalidateQueries({
+        queryKey: getApiStoresByStoreIdQueryKey({
+          path: { storeId: numericId },
+        }),
+      });
+      queryClient.invalidateQueries({
+        queryKey: getApiStoresQueryKey(),
       });
     }
   };
@@ -359,20 +418,33 @@ function StoreDetailPage() {
                           <Button
                             size="sm"
                             variant="destructive"
-                            onClick={() =>
-                              deleteProduct.mutate({
-                                path: { productId: product.id },
-                              })
-                            }
-                            disabled={
-                              deleteProduct.isPending &&
-                              deleteProduct.variables?.path?.productId ===
-                                product.id
-                            }
-                            title="Remove from entire inventory"
+                            onClick={async () => {
+                              if (
+                                window.confirm(
+                                  "Remove this product from this store?"
+                                )
+                              ) {
+                                const response = await fetch(
+                                  `/api/stores/${numericId}/products/${product.id}`,
+                                  { method: "DELETE" }
+                                );
+
+                                if (response.ok) {
+                                  queryClient.invalidateQueries({
+                                    queryKey: getApiStoresByStoreIdQueryKey({
+                                      path: { storeId: numericId },
+                                    }),
+                                  });
+                                  queryClient.invalidateQueries({
+                                    queryKey: getApiStoresQueryKey(),
+                                  });
+                                }
+                              }
+                            }}
+                            title="Remove from this store"
                           >
                             <Trash2 className="mr-1 h-3 w-3" />
-                            Delete
+                            Remove
                           </Button>
                         </div>
                       </td>
@@ -563,24 +635,22 @@ function StoreDetailPage() {
                       <div className="flex items-center gap-4 mt-1 text-sm text-gray-500">
                         <span className="capitalize">{product.category}</span>
                         <span>{formatCurrency(product.price)}</span>
-                        <span>Qty: {formatNumber(product.quantity)}</span>
-                        <span className="text-xs">
-                          From Store #{product.storeId}
+                        <span className="text-xs text-gray-400">
+                          Product #{product.id}
                         </span>
                       </div>
                     </div>
                     <Button
                       size="sm"
                       onClick={() => {
-                        moveProduct.mutate({
-                          path: { productId: product.id },
-                          body: { storeId: numericId },
+                        addProductToStore.mutate({
+                          productId: product.id,
+                          quantity: 0,
                         });
                       }}
-                      disabled={moveProduct.isPending}
+                      disabled={addProductToStore.isPending}
                     >
-                      {moveProduct.isPending &&
-                      moveProduct.variables?.path?.productId === product.id ? (
+                      {addProductToStore.isPending ? (
                         <>
                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                           Adding...

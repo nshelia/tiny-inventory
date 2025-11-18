@@ -83,13 +83,12 @@ export type PostApiStoresResponses = {
     };
     products: Array<{
       id: number;
-      storeId: number;
       name: string;
       category: "grocery" | "electronics" | "apparel" | "home" | "other";
       price: number;
-      quantity: number;
       createdAt: string;
       updatedAt: string;
+      quantity: number;
     }>;
   };
 };
@@ -142,13 +141,12 @@ export type GetApiStoresByStoreIdResponses = {
     };
     products: Array<{
       id: number;
-      storeId: number;
       name: string;
       category: "grocery" | "electronics" | "apparel" | "home" | "other";
       price: number;
-      quantity: number;
       createdAt: string;
       updatedAt: string;
+      quantity: number;
     }>;
   };
 };
@@ -185,13 +183,12 @@ export type PutApiStoresByStoreIdResponses = {
     };
     products: Array<{
       id: number;
-      storeId: number;
       name: string;
       category: "grocery" | "electronics" | "apparel" | "home" | "other";
       price: number;
-      quantity: number;
       createdAt: string;
       updatedAt: string;
+      quantity: number;
     }>;
   };
 };
@@ -241,13 +238,12 @@ export type GetApiStoresByStoreIdProductsResponses = {
   200: {
     data: Array<{
       id: number;
-      storeId: number;
       name: string;
       category: "grocery" | "electronics" | "apparel" | "home" | "other";
       price: number;
-      quantity: number;
       createdAt: string;
       updatedAt: string;
+      quantity: number;
     }>;
     meta: {
       page: number;
@@ -262,6 +258,36 @@ export type GetApiStoresByStoreIdProductsResponses = {
 
 export type GetApiStoresByStoreIdProductsResponse =
   GetApiStoresByStoreIdProductsResponses[keyof GetApiStoresByStoreIdProductsResponses];
+
+export type PostApiStoresByStoreIdProductsData = {
+  body: {
+    productId: number;
+    quantity?: number;
+  };
+  path: {
+    storeId: number;
+  };
+  query?: never;
+  url: "/api/stores/{storeId}/products";
+};
+
+export type PostApiStoresByStoreIdProductsResponses = {
+  /**
+   * Default Response
+   */
+  201: {
+    id: number;
+    name: string;
+    category: "grocery" | "electronics" | "apparel" | "home" | "other";
+    price: number;
+    createdAt: string;
+    updatedAt: string;
+    quantity: number;
+  };
+};
+
+export type PostApiStoresByStoreIdProductsResponse =
+  PostApiStoresByStoreIdProductsResponses[keyof PostApiStoresByStoreIdProductsResponses];
 
 export type GetApiStoresByStoreIdAvailableProductsData = {
   body?: never;
@@ -286,11 +312,9 @@ export type GetApiStoresByStoreIdAvailableProductsResponses = {
   200: {
     data: Array<{
       id: number;
-      storeId: number;
       name: string;
       category: "grocery" | "electronics" | "apparel" | "home" | "other";
       price: number;
-      quantity: number;
       createdAt: string;
       updatedAt: string;
     }>;
@@ -307,6 +331,56 @@ export type GetApiStoresByStoreIdAvailableProductsResponses = {
 
 export type GetApiStoresByStoreIdAvailableProductsResponse =
   GetApiStoresByStoreIdAvailableProductsResponses[keyof GetApiStoresByStoreIdAvailableProductsResponses];
+
+export type DeleteApiStoresByStoreIdProductsByProductIdData = {
+  body?: never;
+  path: {
+    storeId: number;
+    productId: number;
+  };
+  query?: never;
+  url: "/api/stores/{storeId}/products/{productId}";
+};
+
+export type DeleteApiStoresByStoreIdProductsByProductIdResponses = {
+  /**
+   * Default Response
+   */
+  204: null;
+};
+
+export type DeleteApiStoresByStoreIdProductsByProductIdResponse =
+  DeleteApiStoresByStoreIdProductsByProductIdResponses[keyof DeleteApiStoresByStoreIdProductsByProductIdResponses];
+
+export type PatchApiStoresByStoreIdProductsByProductIdData = {
+  body: {
+    quantity: number;
+  };
+  path: {
+    storeId: number;
+    productId: number;
+  };
+  query?: never;
+  url: "/api/stores/{storeId}/products/{productId}";
+};
+
+export type PatchApiStoresByStoreIdProductsByProductIdResponses = {
+  /**
+   * Default Response
+   */
+  200: {
+    id: number;
+    name: string;
+    category: "grocery" | "electronics" | "apparel" | "home" | "other";
+    price: number;
+    createdAt: string;
+    updatedAt: string;
+    quantity: number;
+  };
+};
+
+export type PatchApiStoresByStoreIdProductsByProductIdResponse =
+  PatchApiStoresByStoreIdProductsByProductIdResponses[keyof PatchApiStoresByStoreIdProductsByProductIdResponses];
 
 export type GetApiProductsData = {
   body?: never;
@@ -333,11 +407,9 @@ export type GetApiProductsResponses = {
   200: {
     data: Array<{
       id: number;
-      storeId: number;
       name: string;
       category: "grocery" | "electronics" | "apparel" | "home" | "other";
       price: number;
-      quantity: number;
       createdAt: string;
       updatedAt: string;
     }>;
@@ -357,11 +429,9 @@ export type GetApiProductsResponse =
 
 export type PostApiProductsData = {
   body: {
-    storeId: number;
     name: string;
     category: "grocery" | "electronics" | "apparel" | "home" | "other";
     price: number;
-    quantity: number;
   };
   path?: never;
   query?: never;
@@ -374,11 +444,9 @@ export type PostApiProductsResponses = {
    */
   201: {
     id: number;
-    storeId: number;
     name: string;
     category: "grocery" | "electronics" | "apparel" | "home" | "other";
     price: number;
-    quantity: number;
     createdAt: string;
     updatedAt: string;
   };
@@ -421,11 +489,9 @@ export type GetApiProductsByProductIdResponses = {
    */
   200: {
     id: number;
-    storeId: number;
     name: string;
     category: "grocery" | "electronics" | "apparel" | "home" | "other";
     price: number;
-    quantity: number;
     createdAt: string;
     updatedAt: string;
   };
@@ -436,11 +502,9 @@ export type GetApiProductsByProductIdResponse =
 
 export type PutApiProductsByProductIdData = {
   body?: {
-    storeId?: number;
     name?: string;
     category?: "grocery" | "electronics" | "apparel" | "home" | "other";
     price?: number;
-    quantity?: number;
   };
   path: {
     productId: number;
@@ -455,11 +519,9 @@ export type PutApiProductsByProductIdResponses = {
    */
   200: {
     id: number;
-    storeId: number;
     name: string;
     category: "grocery" | "electronics" | "apparel" | "home" | "other";
     price: number;
-    quantity: number;
     createdAt: string;
     updatedAt: string;
   };
@@ -467,36 +529,6 @@ export type PutApiProductsByProductIdResponses = {
 
 export type PutApiProductsByProductIdResponse =
   PutApiProductsByProductIdResponses[keyof PutApiProductsByProductIdResponses];
-
-export type PatchApiProductsByProductIdMoveData = {
-  body: {
-    storeId: number;
-  };
-  path: {
-    productId: number;
-  };
-  query?: never;
-  url: "/api/products/{productId}/move";
-};
-
-export type PatchApiProductsByProductIdMoveResponses = {
-  /**
-   * Default Response
-   */
-  200: {
-    id: number;
-    storeId: number;
-    name: string;
-    category: "grocery" | "electronics" | "apparel" | "home" | "other";
-    price: number;
-    quantity: number;
-    createdAt: string;
-    updatedAt: string;
-  };
-};
-
-export type PatchApiProductsByProductIdMoveResponse =
-  PatchApiProductsByProductIdMoveResponses[keyof PatchApiProductsByProductIdMoveResponses];
 
 export type ClientOptions = {
   baseURL: "http://localhost:4000" | (string & {});
