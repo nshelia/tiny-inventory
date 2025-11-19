@@ -388,33 +388,34 @@ function ProductsPage() {
         accessorKey: "quantity",
         header: () => {
           return (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                const isAsc =
-                  searchParams.sortBy === "quantity" &&
-                  searchParams.sortDirection === "asc";
-                updateFilters({
-                  sortBy: "quantity",
-                  sortDirection: isAsc ? "desc" : "asc",
-                });
-              }}
-            >
-              Stock
-              <ArrowUpDown className="ml-2 h-4 w-4" />
-            </Button>
+            <div className="flex flex-col items-start">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  const isAsc =
+                    searchParams.sortBy === "quantity" &&
+                    searchParams.sortDirection === "asc";
+                  updateFilters({
+                    sortBy: "quantity",
+                    sortDirection: isAsc ? "desc" : "asc",
+                  });
+                }}
+              >
+                Total Stock
+                <ArrowUpDown className="ml-2 h-4 w-4" />
+              </Button>
+              <span className="text-xs text-gray-500 px-3">Across all stores</span>
+            </div>
           );
         },
         cell: ({ row }) => {
           const quantity = row.original.quantity;
-          if (quantity === undefined) {
-            return <span className="text-gray-400 italic">N/A</span>;
-          }
           return (
             <span
               className={cn(
                 "font-semibold",
+                quantity === 0 ? "text-red-600" : 
                 quantity < 10 ? "text-orange-600" : "text-gray-900"
               )}
             >

@@ -16,7 +16,7 @@ import {
 import type { GetApiStoresResponse } from "@/lib/api/generated/types.gen";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Loader2, MapPin, Store, Trash2 } from "lucide-react";
+import { Loader2, MapPin, Package, Store, Trash2 } from "lucide-react";
 
 const searchSchema = z
   .object({
@@ -140,6 +140,27 @@ function StoresPage() {
               variant="warning"
             />
           </div>
+        </div>
+      </section>
+
+      <section className="rounded-2xl bg-gradient-to-br from-cyan-50 to-blue-50 p-6 shadow-md ring-1 ring-gray-100">
+        <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-4">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-cyan-600 text-white shadow-lg">
+              <Package className="h-7 w-7" />
+            </div>
+            <div>
+              <h3 className="text-xl font-semibold text-gray-900">
+                Browse All Products
+              </h3>
+              <p className="text-sm text-gray-600">
+                View and manage products across all stores in one place
+              </p>
+            </div>
+          </div>
+          <Button size="lg" asChild className="shadow-md">
+            <Link to="/products">View All Products</Link>
+          </Button>
         </div>
       </section>
 

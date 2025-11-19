@@ -145,8 +145,30 @@ export const listProducts = async (db: Database, filters: ProductFilters) => {
     total = total - productsToExclude.size;
   }
 
+  // Fetch aggregated quantities across all stores for each product
+  const productIds = rows.map(row => row.id);
+  const quantitiesMap = new Map<number, number>();
+  
+  if (productIds.length > 0) {
+    const quantityResults = await db
+      .select({
+        productId: storeProducts.productId,
+        totalQuantity: sql<number>`CAST(SUM(${storeProducts.quantity}) AS INTEGER)`
+      })
+      .from(storeProducts)
+      .where(sql`${storeProducts.productId} IN (${sql.join(productIds.map(id => sql`${id}`), sql`, `)})`)
+      .groupBy(storeProducts.productId);
+    
+    quantityResults.forEach(result => {
+      quantitiesMap.set(result.productId, result.totalQuantity);
+    });
+  }
+
   return {
-    data: rows.map(toProductDto),
+    data: rows.map(row => ({
+      ...toProductDto(row),
+      quantity: quantitiesMap.get(row.id) ?? 0
+    })),
     meta: buildPaginationMeta(page, pageSize, total)
   };
 };

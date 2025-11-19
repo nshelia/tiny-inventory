@@ -88,7 +88,7 @@ export type PostApiStoresResponses = {
       price: number;
       createdAt: string;
       updatedAt: string;
-      quantity?: number;
+      quantity: number;
     }>;
   };
 };
@@ -146,7 +146,7 @@ export type GetApiStoresByStoreIdResponses = {
       price: number;
       createdAt: string;
       updatedAt: string;
-      quantity?: number;
+      quantity: number;
     }>;
   };
 };
@@ -188,7 +188,7 @@ export type PutApiStoresByStoreIdResponses = {
       price: number;
       createdAt: string;
       updatedAt: string;
-      quantity?: number;
+      quantity: number;
     }>;
   };
 };
@@ -243,7 +243,7 @@ export type GetApiStoresByStoreIdProductsResponses = {
       price: number;
       createdAt: string;
       updatedAt: string;
-      quantity?: number;
+      quantity: number;
     }>;
     meta: {
       page: number;
@@ -282,7 +282,7 @@ export type PostApiStoresByStoreIdProductsResponses = {
     price: number;
     createdAt: string;
     updatedAt: string;
-    quantity?: number;
+    quantity: number;
   };
 };
 
@@ -332,7 +332,7 @@ export type PatchApiStoresByStoreIdProductsByProductIdResponses = {
     price: number;
     createdAt: string;
     updatedAt: string;
-    quantity?: number;
+    quantity: number;
   };
 };
 
@@ -370,7 +370,7 @@ export type GetApiProductsResponses = {
       price: number;
       createdAt: string;
       updatedAt: string;
-      quantity?: number;
+      quantity: number;
     }>;
     meta: {
       page: number;

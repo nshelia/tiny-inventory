@@ -31,8 +31,10 @@ export const productSchema = z.object({
 });
 
 // Product with store-specific data (quantity)
+// Note: quantity is always present - for store-specific views it's the quantity in that store,
+// for global views it's the total quantity across all stores
 export const storeProductSchema = productSchema.extend({
-  quantity: z.number().int().optional()
+  quantity: z.number().int()
 });
 
 export const productInputSchema = z.object({

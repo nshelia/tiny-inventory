@@ -15,29 +15,29 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
 
-  # server:
-  #   build:
-  #     context: ./server
-  #   environment:
-  #     NODE_ENV: development
-  #     HOST: 0.0.0.0
-  #     PORT: 4000
-  #     DATABASE_URL: postgresql://postgres:postgres@db:5432/tiny_inventory
-  #   depends_on:
-  #     db:
-  #       condition: service_healthy
-  #   ports:
-  #     - "4000:4000"
+  server:
+    build:
+      context: ./server
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: 4000
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/tiny_inventory
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "4000:4000"
 
-  # web:
-  #   build:
-  #     context: ./web
-  #   environment:
-  #     VITE_API_BASE_URL: http://server:4000/api
-  #   depends_on:
-  #     - server
-  #   ports:
-  #     - "3000:80"
+  web:
+    build:
+      context: ./web
+    environment:
+      VITE_API_BASE_URL: http://server:4000/api
+    depends_on:
+      - server
+    ports:
+      - "3000:80"
 
 volumes:
   pgdata:

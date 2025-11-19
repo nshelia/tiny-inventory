@@ -36,11 +36,6 @@ export default function Header() {
             label="All Products"
             onNavigate={() => setIsOpen(false)}
           />
-          <ExternalLink
-            href="https://tanstack.com/router"
-            label="TanStack Router"
-            icon={<ListOrdered size={18} />}
-          />
         </nav>
       </aside>
 
