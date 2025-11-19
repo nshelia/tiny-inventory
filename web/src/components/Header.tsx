@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { Home, ListOrdered, Menu, Package, X } from "lucide-react";
+import { Home, Menu, Package, X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 
 export default function Header() {
@@ -79,24 +79,4 @@ const NavLink = ({
     {icon}
     <span>{label}</span>
   </Link>
-);
-
-const ExternalLink = ({
-  href,
-  label,
-  icon,
-}: {
-  href: string;
-  label: string;
-  icon: ReactNode;
-}) => (
-  <a
-    href={href}
-    target="_blank"
-    rel="noopener noreferrer"
-    className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-gray-200 transition hover:bg-gray-900"
-  >
-    {icon}
-    <span>{label}</span>
-  </a>
 );

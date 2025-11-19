@@ -277,6 +277,22 @@ function ProductsPage() {
           },
         }),
       });
+      console.log("invalidating products query");
+      queryClient.invalidateQueries({
+        queryKey: getApiProductsQueryKey({
+          query: {
+            page: searchParams.page ?? 1,
+            pageSize: searchParams.pageSize ?? 25,
+            category: searchParams.category,
+            minPrice: searchParams.minPrice,
+            maxPrice: searchParams.maxPrice,
+            inStock: searchParams.inStock,
+            search: searchParams.search,
+            sortBy: searchParams.sortBy ?? "name",
+            sortDirection: searchParams.sortDirection ?? "asc",
+          },
+        }),
+      });
       setEditingProduct(null);
     },
   });
@@ -405,7 +421,9 @@ function ProductsPage() {
                 Total Stock
                 <ArrowUpDown className="ml-2 h-4 w-4" />
               </Button>
-              <span className="text-xs text-gray-500 px-3">Across all stores</span>
+              <span className="text-xs text-gray-500 px-3">
+                Across all stores
+              </span>
             </div>
           );
         },
@@ -415,8 +433,11 @@ function ProductsPage() {
             <span
               className={cn(
                 "font-semibold",
-                quantity === 0 ? "text-red-600" : 
-                quantity < 10 ? "text-orange-600" : "text-gray-900"
+                quantity === 0
+                  ? "text-red-600"
+                  : quantity < 10
+                    ? "text-orange-600"
+                    : "text-gray-900"
               )}
             >
               {formatNumber(quantity)}

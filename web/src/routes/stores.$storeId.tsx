@@ -66,7 +66,7 @@ import { z } from "zod";
 const storeDetailSearchSchema = z.object({
   productsPage: z.coerce.number().int().min(1).optional(),
   productsPageSize: z.coerce.number().int().min(10).max(100).optional(),
-  productsSortBy: z.enum(["name", "price", "quantity"]).optional(),
+  productsSortBy: z.enum(["name", "price", "createdAt"]).optional(),
   productsSortDirection: z.enum(["asc", "desc"]).optional(),
 });
 
@@ -243,7 +243,7 @@ function StoreDetailPage() {
     () => [
       {
         accessorKey: "name",
-        header: ({ column }) => {
+        header: () => {
           return (
             <Button
               variant="ghost"
@@ -281,7 +281,7 @@ function StoreDetailPage() {
       },
       {
         accessorKey: "price",
-        header: ({ column }) => {
+        header: () => {
           return (
             <Button
               variant="ghost"
@@ -309,26 +309,7 @@ function StoreDetailPage() {
       },
       {
         accessorKey: "quantity",
-        header: ({ column }) => {
-          return (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                const isAsc =
-                  searchParams.productsSortBy === "quantity" &&
-                  searchParams.productsSortDirection === "asc";
-                updateProductsFilters({
-                  productsSortBy: "quantity",
-                  productsSortDirection: isAsc ? "desc" : "asc",
-                });
-              }}
-            >
-              Quantity
-              <ArrowUpDown className="ml-2 h-4 w-4" />
-            </Button>
-          );
-        },
+        header: "Quantity",
         cell: ({ row }) => {
           const quantity = row.original.quantity;
           if (quantity === undefined) {

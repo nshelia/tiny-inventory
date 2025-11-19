@@ -15,7 +15,7 @@ export type ProductFilters = {
   maxPrice?: number | undefined;
   inStock?: boolean | undefined;
   search?: string | undefined;
-  sortBy?: 'name' | 'price' | 'quantity' | 'createdAt' | undefined;
+  sortBy?: 'name' | 'price' | 'createdAt' | undefined;
   sortDirection?: 'asc' | 'desc' | undefined;
 };
 
@@ -77,14 +77,9 @@ export const listProducts = async (db: Database, filters: ProductFilters) => {
     const totalResult = await (whereClause ? baseTotalQuery.where(whereClause) : baseTotalQuery);
     const total = Number(totalResult[0]?.value ?? 0);
 
-    // Determine sort column - for store products, we can also sort by quantity
-    let order;
-    if (filters.sortBy === 'quantity') {
-      order = filters.sortDirection === 'desc' ? desc(storeProducts.quantity) : asc(storeProducts.quantity);
-    } else {
-      const sortColumn = PRODUCT_SORT_COLUMNS[filters.sortBy ?? 'name'];
-      order = filters.sortDirection === 'desc' ? desc(sortColumn) : asc(sortColumn);
-    }
+    // Determine sort column
+    const sortColumn = PRODUCT_SORT_COLUMNS[filters.sortBy ?? 'name'];
+    const order = filters.sortDirection === 'desc' ? desc(sortColumn) : asc(sortColumn);
 
     const baseDataQuery = db
       .select()

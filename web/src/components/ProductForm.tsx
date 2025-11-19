@@ -22,11 +22,11 @@ const productSchema = z.object({
   name: z.string().min(2, 'Name is required').max(160, 'Name is too long'),
   category: z.enum(categories),
   price: z
-    .number({ required_error: 'Price is required' })
+    .number({ message: 'Price is required' })
     .nonnegative('Price cannot be negative')
     .max(100000, 'Price must be less than $100,000'),
   quantity: z
-    .number({ required_error: 'Quantity is required' })
+    .number({ message: 'Quantity is required' })
     .int('Quantity must be a whole number')
     .nonnegative('Quantity cannot be negative')
     .max(100000, 'Quantity must be less than 100,000')

@@ -33,7 +33,7 @@ services:
     build:
       context: ./web
     environment:
-      VITE_API_BASE_URL: http://server:4000/api
+      VITE_API_BASE_URL: /api
     depends_on:
       - server
     ports:

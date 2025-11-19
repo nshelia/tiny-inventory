@@ -6,8 +6,16 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 // Import the generated route tree
 import { routeTree } from "./routeTree.gen";
 
+// Import and configure the API client
+import { client } from "./lib/api/generated/client.gen";
+
 import "./styles.css";
 import reportWebVitals from "./reportWebVitals.ts";
+
+// Configure the API client to use relative URLs (proxied through Nginx)
+client.setConfig({
+  baseURL: window.location.origin,
+});
 
 const queryClient = new QueryClient({
   defaultOptions: {

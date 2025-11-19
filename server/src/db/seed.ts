@@ -30,7 +30,11 @@ export const seedDatabase = async () => {
   }
 
   // Generate a large variety of products
-  const productTemplates = [
+  const productTemplates: Array<{
+    base: string;
+    category: 'grocery' | 'electronics' | 'apparel' | 'home' | 'other';
+    priceRange: [number, number];
+  }> = [
     // Grocery items
     { base: 'Organic Apples', category: 'grocery', priceRange: [5, 15] },
     { base: 'Fresh Bananas', category: 'grocery', priceRange: [3, 8] },

@@ -76,7 +76,7 @@ export const productListQuerySchema = paginationQuerySchema.extend({
   maxPrice: z.coerce.number().nonnegative().optional(),
   inStock: z.enum(['true', 'false']).optional(),
   search: z.string().trim().min(1).max(160).optional(),
-  sortBy: z.enum(['name', 'price', 'quantity', 'createdAt']).optional(),
+  sortBy: z.enum(['name', 'price', 'createdAt']).optional(),
   sortDirection: z.enum(['asc', 'desc']).optional()
 });
 
