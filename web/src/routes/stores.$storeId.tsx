@@ -83,14 +83,19 @@ function StoreDetailPage() {
   const queryClient = useQueryClient();
   const navigate = Route.useNavigate();
   const searchParams = Route.useSearch();
-  
+
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [isEditingStore, setIsEditingStore] = useState(false);
   const [showAvailableProducts, setShowAvailableProducts] = useState(false);
   const [availableSearch, setAvailableSearch] = useState("");
   const [availableCategory, setAvailableCategory] = useState<string>("all");
 
-  const { data: storeData, isLoading, isError, error } = useQuery({
+  const {
+    data: storeData,
+    isLoading,
+    isError,
+    error,
+  } = useQuery({
     ...getApiStoresByStoreIdOptions({
       path: { storeId: numericId },
     }),
@@ -220,7 +225,10 @@ function StoreDetailPage() {
   });
 
   const lowStockCount = useMemo(
-    () => productsData?.data.filter((product) => product.quantity < 10).length ?? 0,
+    () =>
+      productsData?.data.filter(
+        (product) => product.quantity !== undefined && product.quantity < 10
+      ).length ?? 0,
     [productsData?.data]
   );
 
@@ -266,7 +274,9 @@ function StoreDetailPage() {
         accessorKey: "category",
         header: "Category",
         cell: ({ row }) => (
-          <span className="capitalize text-gray-700">{row.original.category}</span>
+          <span className="capitalize text-gray-700">
+            {row.original.category}
+          </span>
         ),
       },
       {
@@ -319,16 +329,22 @@ function StoreDetailPage() {
             </Button>
           );
         },
-        cell: ({ row }) => (
-          <span
-            className={cn(
-              "font-semibold",
-              row.original.quantity < 10 ? "text-orange-600" : "text-gray-900"
-            )}
-          >
-            {formatNumber(row.original.quantity)}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const quantity = row.original.quantity;
+          if (quantity === undefined) {
+            return <span className="text-gray-400 italic">N/A</span>;
+          }
+          return (
+            <span
+              className={cn(
+                "font-semibold",
+                quantity < 10 ? "text-orange-600" : "text-gray-900"
+              )}
+            >
+              {formatNumber(quantity)}
+            </span>
+          );
+        },
       },
       {
         id: "actions",
@@ -347,11 +363,7 @@ function StoreDetailPage() {
               size="sm"
               variant="destructive"
               onClick={async () => {
-                if (
-                  window.confirm(
-                    "Remove this product from this store?"
-                  )
-                ) {
+                if (window.confirm("Remove this product from this store?")) {
                   const response = await fetch(
                     `/api/stores/${numericId}/products/${row.original.id}`,
                     { method: "DELETE" }
@@ -458,6 +470,18 @@ function StoreDetailPage() {
       queryClient.invalidateQueries({
         queryKey: getApiStoresQueryKey(),
       });
+
+      queryClient.invalidateQueries({
+        queryKey: getApiProductsQueryKey({
+          query: {
+            storeId: Number(storeId),
+            page: searchParams.productsPage ?? 1,
+            pageSize: searchParams.productsPageSize ?? 20,
+            sortBy: searchParams.productsSortBy ?? "name",
+            sortDirection: searchParams.productsSortDirection ?? "asc",
+          },
+        }),
+      });
     }
   };
 
@@ -560,7 +584,8 @@ function StoreDetailPage() {
                   Inventory
                 </p>
                 <h2 className="text-xl font-semibold text-gray-900">
-                  Products {productsData?.meta && `(${productsData.meta.total})`}
+                  Products{" "}
+                  {productsData?.meta && `(${productsData.meta.total})`}
                 </h2>
               </div>
             </div>
@@ -634,7 +659,8 @@ function StoreDetailPage() {
               {productsData?.meta && (
                 <div className="flex items-center justify-between">
                   <div className="text-sm text-gray-500">
-                    Showing {productsData.data.length} of {productsData.meta.total} products
+                    Showing {productsData.data.length} of{" "}
+                    {productsData.meta.total} products
                   </div>
                   <div className="flex items-center gap-2">
                     <Button
@@ -654,7 +680,8 @@ function StoreDetailPage() {
                       Previous
                     </Button>
                     <span className="text-sm text-gray-700">
-                      Page {productsData.meta.page} of {productsData.meta.totalPages}
+                      Page {productsData.meta.page} of{" "}
+                      {productsData.meta.totalPages}
                     </span>
                     <Button
                       variant="outline"
@@ -684,8 +711,8 @@ function StoreDetailPage() {
               <AlertTitle>Low stock warning</AlertTitle>
               <AlertDescription>
                 {lowStockCount} product
-                {lowStockCount > 1 ? "s are" : " is"} below the
-                recommended stock threshold (less than 10 units).
+                {lowStockCount > 1 ? "s are" : " is"} below the recommended
+                stock threshold (less than 10 units).
               </AlertDescription>
             </Alert>
           )}
@@ -709,7 +736,10 @@ function StoreDetailPage() {
                 </Alert>
               )}
               <StoreForm
-                defaultValues={{ name: storeData.name, location: storeData.location }}
+                defaultValues={{
+                  name: storeData.name,
+                  location: storeData.location,
+                }}
                 onSubmit={async (values) => {
                   await updateStore.mutateAsync({
                     path: { storeId: numericId },
@@ -764,11 +794,11 @@ function StoreDetailPage() {
               defaultValues={
                 editingProduct
                   ? {
-                      storeId: editingProduct.storeId,
+                      storeId: numericId,
                       name: editingProduct.name,
                       category: editingProduct.category,
                       price: editingProduct.price,
-                      quantity: editingProduct.quantity,
+                      quantity: editingProduct.quantity ?? 0,
                     }
                   : undefined
               }

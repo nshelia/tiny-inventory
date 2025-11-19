@@ -1,18 +1,18 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
   flexRender,
   getCoreRowModel,
   useReactTable,
   type ColumnDef,
-  type PaginationState,
 } from "@tanstack/react-table";
 import { z } from "zod";
 import {
   getApiProductsOptions,
   getApiProductsQueryKey,
-  getApiStoresOptions,
   deleteApiProductsByProductIdMutation,
   putApiProductsByProductIdMutation,
 } from "@/lib/api/generated/@tanstack/react-query.gen";
@@ -43,7 +43,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { ProductForm } from "@/components/ProductForm";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 import {
   ArrowUpDown,
@@ -71,12 +78,156 @@ const productsSearchSchema = z.object({
   sortDirection: z.enum(["asc", "desc"]).optional(),
 });
 
+const productEditSchema = z.object({
+  name: z.string().min(2, "Name is required").max(120, "Name is too long"),
+  category: z.enum(["grocery", "electronics", "apparel", "home", "other"]),
+  price: z
+    .number({ message: "Price is required" })
+    .nonnegative("Price cannot be negative")
+    .max(100000, "Price must be less than $100,000"),
+});
+
+type ProductEditFormValues = z.infer<typeof productEditSchema>;
+
 export const Route = createFileRoute("/products")({
   validateSearch: (search) => productsSearchSchema.parse(search),
   component: ProductsPage,
 });
 
 type Product = GetApiProductsResponse["data"][number];
+
+// Edit Product Form Component
+function EditProductForm({
+  product,
+  onSuccess,
+  updateProduct,
+}: {
+  product: Product;
+  onSuccess: () => void;
+  updateProduct: ReturnType<typeof useMutation<any, any, any, any>>;
+}) {
+  const form = useForm<ProductEditFormValues>({
+    resolver: zodResolver(productEditSchema),
+    defaultValues: {
+      name: product.name,
+      category: product.category,
+      price: product.price,
+    },
+  });
+
+  const handleSubmit = form.handleSubmit(async (values) => {
+    try {
+      await updateProduct.mutateAsync({
+        path: { productId: product.id },
+        body: values,
+      });
+      onSuccess();
+    } catch (error) {
+      // Error is handled by the mutation
+    }
+  });
+
+  return (
+    <>
+      {updateProduct.isError && (
+        <Alert variant="destructive">
+          <AlertTitle>Failed to update product</AlertTitle>
+          <AlertDescription>
+            {updateProduct.error?.message ?? "An error occurred"}
+          </AlertDescription>
+        </Alert>
+      )}
+      <Form {...form}>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <FormField
+            control={form.control}
+            name="name"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Product name</FormLabel>
+                <FormControl>
+                  <Input placeholder="Ex: Wireless Headphones" {...field} />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="category"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Category</FormLabel>
+                <FormControl>
+                  <select
+                    className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm shadow-sm focus:border-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-100"
+                    value={field.value}
+                    onChange={(event) =>
+                      field.onChange(
+                        event.target.value as ProductEditFormValues["category"]
+                      )
+                    }
+                  >
+                    <option value="grocery">Grocery</option>
+                    <option value="electronics">Electronics</option>
+                    <option value="apparel">Apparel</option>
+                    <option value="home">Home</option>
+                    <option value="other">Other</option>
+                  </select>
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="price"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Price (USD)</FormLabel>
+                <FormControl>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="100000"
+                    placeholder="0.00"
+                    value={field.value === undefined ? "" : field.value}
+                    onChange={(event) => {
+                      const nextValue =
+                        event.target.value === ""
+                          ? undefined
+                          : Number(event.target.value);
+                      field.onChange(nextValue);
+                    }}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          <Button
+            type="submit"
+            disabled={updateProduct.isPending}
+            className="w-full"
+          >
+            {updateProduct.isPending ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Updating...
+              </>
+            ) : (
+              "Update Product"
+            )}
+          </Button>
+        </form>
+      </Form>
+    </>
+  );
+}
 
 function ProductsPage() {
   const navigate = Route.useNavigate();
@@ -110,26 +261,21 @@ function ProductsPage() {
     }),
   });
 
-  // Fetch stores for the store name mapping
-  const { data: storesData } = useQuery({
-    ...getApiStoresOptions({
-      query: { page: 1, pageSize: 100 },
-    }),
-  });
-
-  const storeMap = useMemo(() => {
-    const map = new Map<number, string>();
-    storesData?.data.forEach((store) => {
-      map.set(store.id, store.name);
-    });
-    return map;
-  }, [storesData]);
+  const { storeId } = Route.useParams() as { storeId: string };
 
   const updateProduct = useMutation({
     ...putApiProductsByProductIdMutation(),
     onSuccess: () => {
       queryClient.invalidateQueries({
-        queryKey: getApiProductsQueryKey(),
+        queryKey: getApiProductsQueryKey({
+          query: {
+            storeId: Number(storeId),
+            page: searchParams.page ?? 1,
+            pageSize: searchParams.pageSize ?? 25,
+            sortBy: searchParams.sortBy ?? "name",
+            sortDirection: searchParams.sortDirection ?? "asc",
+          },
+        }),
       });
       setEditingProduct(null);
     },
@@ -177,7 +323,7 @@ function ProductsPage() {
       },
       {
         accessorKey: "name",
-        header: ({ column }) => {
+        header: () => {
           return (
             <Button
               variant="ghost"
@@ -202,15 +348,6 @@ function ProductsPage() {
         ),
       },
       {
-        accessorKey: "storeId",
-        header: "Store",
-        cell: ({ row }) => (
-          <span className="text-gray-700">
-            {storeMap.get(row.original.storeId) ?? `Store ${row.original.storeId}`}
-          </span>
-        ),
-      },
-      {
         accessorKey: "category",
         header: "Category",
         cell: ({ row }) => (
@@ -221,7 +358,7 @@ function ProductsPage() {
       },
       {
         accessorKey: "price",
-        header: ({ column }) => {
+        header: () => {
           return (
             <Button
               variant="ghost"
@@ -249,7 +386,7 @@ function ProductsPage() {
       },
       {
         accessorKey: "quantity",
-        header: ({ column }) => {
+        header: () => {
           return (
             <Button
               variant="ghost"
@@ -269,16 +406,22 @@ function ProductsPage() {
             </Button>
           );
         },
-        cell: ({ row }) => (
-          <span
-            className={cn(
-              "font-semibold",
-              row.original.quantity < 10 ? "text-orange-600" : "text-gray-900"
-            )}
-          >
-            {formatNumber(row.original.quantity)}
-          </span>
-        ),
+        cell: ({ row }) => {
+          const quantity = row.original.quantity;
+          if (quantity === undefined) {
+            return <span className="text-gray-400 italic">N/A</span>;
+          }
+          return (
+            <span
+              className={cn(
+                "font-semibold",
+                quantity < 10 ? "text-orange-600" : "text-gray-900"
+              )}
+            >
+              {formatNumber(quantity)}
+            </span>
+          );
+        },
       },
       {
         id: "actions",
@@ -303,7 +446,7 @@ function ProductsPage() {
         ),
       },
     ],
-    [searchParams, storeMap, updateFilters]
+    [searchParams, updateFilters]
   );
 
   const table = useReactTable({
@@ -571,34 +714,11 @@ function ProductsPage() {
             </DialogDescription>
           </DialogHeader>
           {editingProduct && (
-            <>
-              {updateProduct.isError && (
-                <Alert variant="destructive">
-                  <AlertTitle>Failed to update product</AlertTitle>
-                  <AlertDescription>
-                    {updateProduct.error?.message ?? "An error occurred"}
-                  </AlertDescription>
-                </Alert>
-              )}
-              <ProductForm
-                storeId={editingProduct.storeId}
-                defaultValues={{
-                  storeId: editingProduct.storeId,
-                  name: editingProduct.name,
-                  category: editingProduct.category,
-                  price: editingProduct.price,
-                  quantity: editingProduct.quantity,
-                }}
-                onSubmit={async (values) => {
-                  await updateProduct.mutateAsync({
-                    path: { productId: editingProduct.id },
-                    body: values,
-                  });
-                }}
-                isSubmitting={updateProduct.isPending}
-                submitLabel="Update Product"
-              />
-            </>
+            <EditProductForm
+              product={editingProduct}
+              onSuccess={() => setEditingProduct(null)}
+              updateProduct={updateProduct}
+            />
           )}
         </DialogContent>
       </Dialog>
@@ -613,8 +733,8 @@ function ProductsPage() {
             <DialogTitle>Delete Product</DialogTitle>
             <DialogDescription>
               Are you sure you want to delete "{deletingProduct?.name}"? This
-              action cannot be undone and will remove the product from the entire
-              inventory.
+              action cannot be undone and will remove the product from the
+              entire inventory.
             </DialogDescription>
           </DialogHeader>
           {deleteProduct.isError && (
@@ -659,4 +779,3 @@ function ProductsPage() {
     </div>
   );
 }
-
